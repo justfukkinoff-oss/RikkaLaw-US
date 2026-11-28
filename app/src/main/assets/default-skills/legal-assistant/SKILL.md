@@ -93,16 +93,21 @@ grounded and out of pinned context:
 
 The Linux workspace may be a fresh environment. Install the document-tooling layer with
 `workspace_shell` (background for large installs — `workspace_run_background` then
-`workspace_background_status`):
+`workspace_background_status`). Use the toolkit environment without modifying system Python:
 
 ```sh
 # Debian / Ubuntu workspace
 apt-get update && apt-get install -y python3 python3-pip python3-venv curl wget && \
-  python3 -m pip install --break-system-packages beautifulsoup4 python-docx requests
+  python3 -m venv /root/.rikkalaw/venv
 
 # Alpine workspace (F-Droid sandbox flavor)
-apk add --no-cache python3 py3-pip curl wget && \
-  python3 -m pip install --break-system-packages beautifulsoup4 python-docx requests
+apk add --no-cache python3 py3-virtualenv curl wget && \
+  python3 -m virtualenv --no-download /root/.rikkalaw/venv
+
+# Both distributions; skip environment creation if the toolkit already created it.
+/root/.rikkalaw/venv/bin/python -m pip install beautifulsoup4 python-docx requests
+# Activate in the current shell, or use /root/.rikkalaw/venv/bin/python directly.
+. /root/.rikkalaw/venv/bin/activate
 ```
 
 Uses:
