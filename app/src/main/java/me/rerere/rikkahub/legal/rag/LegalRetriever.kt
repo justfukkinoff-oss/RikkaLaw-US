@@ -100,8 +100,8 @@ class LegalRetriever(
             val qv = runCatching { embeddings.embed(slot, listOf(q.text), EmbedRole.QUERY).first() }
                 .onFailure { notes += "semantic search failed: ${it.message}" }
                 .getOrNull() ?: return
-            val hits = index.semantic(qv, q.projectIds, q.docIds, pool)
-            if (hits.isEmpty()) notes += "no embedded chunks in scope (embedding may still be running)"
+            val hits = index.semantic(qv, slot.embeddingIndexKey, q.projectIds, q.docIds, pool)
+            if (hits.isEmpty()) notes += "no matching vectors for the selected model (embed pending documents or re-embed after a model change)"
             rankings["semantic"] = hits.map { it.first }
         }
 

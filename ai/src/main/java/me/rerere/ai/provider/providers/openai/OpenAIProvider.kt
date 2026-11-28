@@ -69,6 +69,13 @@ private val MINIMAX_FALLBACK_MODELS = listOf(
     "MiniMax-M2",
 ).map { Model(modelId = it, displayName = it) }
 
+// Workers AI documents /ai/v1/embeddings but not an OpenAI-style /ai/v1/models.
+// Offer documented text embedders without treating a discovery GET as a connection test.
+private val WORKERS_AI_EMBEDDING_MODELS = listOf(
+    "@cf/baai/bge-large-en-v1.5",
+    "@cf/qwen/qwen3-embedding-0.6b",
+).map { Model(modelId = it, displayName = it, type = ModelType.EMBEDDING) }
+
 class OpenAIProvider(
     private val client: OkHttpClient,
     context: Context? = null
@@ -81,25 +88,31 @@ class OpenAIProvider(
 
     override suspend fun listModels(providerSetting: ProviderSetting.OpenAI): List<Model> =
         withContext(Dispatchers.IO) {
-            val key = keyRoulette.next(providerSetting.apiKey, providerSetting.id.toString())
+            val base = openAiEmbeddingBaseUrl(providerSetting.baseUrl)
+            if (base.isCloudflareWorkersAi()) return@withContext WORKERS_AI_EMBEDDING_MODELS
             // OpenRouter's /models returns text-output models only by default, which hides the
             // image-only models (FLUX, Recraft, Seedream, ...). Ask for text and image explicitly.
-            val modelsUrl = if (providerSetting.baseUrl.contains("openrouter.ai")) {
-                "${providerSetting.baseUrl}/models?output_modalities=text,image"
-            } else {
-                "${providerSetting.baseUrl}/models"
-            }
+            val modelsUrl = base.withOpenAiPath("models").newBuilder().apply {
+                if (base.host == "openrouter.ai") setQueryParameter("output_modalities", "text,image")
+            }.build()
             val request = Request.Builder()
                 .url(modelsUrl)
                 .headers(providerSetting.mergeCustomHeaders())
-                .addHeader("Authorization", "Bearer $key")
+                .apply {
+                    // These catalogs are public. Never forward a placeholder key to MapleAI.
+                    if (base.isMapleEmbeddings()) removeHeader("Authorization")
+                    if (!base.isMapleEmbeddings() && !base.isJinaEmbeddings() && providerSetting.apiKey.isNotBlank()) {
+                        val key = keyRoulette.next(providerSetting.apiKey, providerSetting.id.toString())
+                        header("Authorization", "Bearer $key")
+                    }
+                }
                 .get()
                 .build()
 
-            val response = client.newCall(request).await()
-            val bodyStr = response.body.string()
-            if (!response.isSuccessful) {
-                error("Failed to get models: ${response.code} $bodyStr")
+            val bodyStr = client.newCall(request).await().use { response ->
+                val body = response.body.string()
+                if (!response.isSuccessful) error("Failed to get models: ${response.code} $body")
+                body
             }
 
             val bodyJson = json.parseToJsonElement(bodyStr).jsonObject
@@ -135,11 +148,19 @@ class OpenAIProvider(
                     // Rich capability + pricing detection from OpenRouter's catalog.
                     openRouterModelFromJson(modelObj)
                 } else {
-                    val id = modelObj["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                    val catalogId = modelObj["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                    val id = if (base.isJinaEmbeddings()) jinaEmbeddingModelId(catalogId) else catalogId
+                    // The catalog labels these as embeddings; they are late-interaction
+                    // rerankers, not single-vector embedding models.
+                    if (base.isJinaEmbeddings() && id.startsWith("jina-colbert-")) return@mapNotNull null
                     Model(
                         modelId = id,
                         displayName = id,
-                        type = guessModelTypeFromId(id),
+                        type = if (base.isJinaEmbeddings() &&
+                            (modelObj["output_modalities"] as? JsonArray)?.any {
+                                (it as? JsonPrimitive)?.contentOrNull == "embeddings"
+                            } == true
+                        ) ModelType.EMBEDDING else guessModelTypeFromId(id),
                     )
                 }
             }

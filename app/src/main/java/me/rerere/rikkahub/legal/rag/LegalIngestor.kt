@@ -307,7 +307,7 @@ class LegalIngestor(
                     }.take(EMBED_MAX_CHARS)
                 }
                 val vectors = embeddings.embed(slot, inputs, EmbedRole.DOCUMENT)
-                index.storeEmbeddings(batch.map { it.id }.zip(vectors), slot.label)
+                index.storeEmbeddings(batch.map { it.id }.zip(vectors), slot.embeddingIndexKey)
                 val done = index.countChunks(docId, embeddedOnly = true)
                 report(key, IngestProgress(docId, doc.title, IngestProgress.Stage.EMBEDDING, done, total))
             }

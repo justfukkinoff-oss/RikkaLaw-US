@@ -5,18 +5,26 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.double
-import kotlinx.serialization.json.float
+import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ProviderSetting
+import me.rerere.ai.provider.providers.openai.isCloudflareWorkersAi
+import me.rerere.ai.provider.providers.openai.isJinaEmbeddings
+import me.rerere.ai.provider.providers.openai.isMapleEmbeddings
+import me.rerere.ai.provider.providers.openai.jinaEmbeddingModelId
+import me.rerere.ai.provider.providers.openai.openAiEmbeddingBaseUrl
+import me.rerere.ai.provider.providers.openai.withOpenAiPath
 import me.rerere.ai.util.mergeCustomHeaders
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.findModelById
@@ -35,6 +43,13 @@ class LegalModelException(message: String) : Exception(message)
 /** A resolved (model, provider) pair for a retrieval slot. */
 data class SlotModel(val model: Model, val provider: ProviderSetting) {
     val label: String get() = "${provider.name}/${model.modelId}"
+
+    // Previous Jina requests used the default task, a different vector space.
+    val embeddingIndexKey: String
+        get() = if (provider is ProviderSetting.OpenAI &&
+            runCatching { openAiEmbeddingBaseUrl(provider.baseUrl).isJinaEmbeddings() }.getOrDefault(false) &&
+            jinaUsesRetrievalTask(jinaEmbeddingModelId(model.modelId))
+        ) "$label (retrieval)" else label
 }
 
 fun Settings.resolveSlot(id: Uuid?): SlotModel? {
@@ -43,11 +58,15 @@ fun Settings.resolveSlot(id: Uuid?): SlotModel? {
     return SlotModel(model, provider)
 }
 
-private fun firstKey(raw: String): String =
+private fun firstKeyOrNull(raw: String): String? =
     raw.split(',', '\n').map { it.trim() }.firstOrNull { it.isNotEmpty() }
-        ?: throw LegalModelException("Provider has no API key configured")
+
+private fun firstKey(raw: String): String =
+    firstKeyOrNull(raw) ?: throw LegalModelException("Provider has no API key configured")
 
 private fun isNvidia(url: String) = url.contains("nvidia.com", ignoreCase = true)
+private fun jinaUsesRetrievalTask(id: String) =
+    id == "jina-embeddings-v3" || id == "jina-embeddings-v4" || id.startsWith("jina-embeddings-v5-")
 
 private suspend fun OkHttpClient.postJson(url: String, body: JsonObject, build: Request.Builder.() -> Unit): JsonObject =
     withContext(Dispatchers.IO) {
@@ -57,7 +76,9 @@ private suspend fun OkHttpClient.postJson(url: String, body: JsonObject, build: 
             if (!resp.isSuccessful) {
                 throw LegalModelException("HTTP ${resp.code} from ${req.url.host}: ${text.take(400)}")
             }
-            lenient.parseToJsonElement(text).jsonObject
+            runCatching { lenient.parseToJsonElement(text).jsonObject }.getOrElse {
+                throw LegalModelException("Expected a JSON response from ${req.url.host}; check the provider endpoint")
+            }
         }
     }
 
@@ -65,7 +86,7 @@ enum class EmbedRole { DOCUMENT, QUERY }
 
 /**
  * Embedding client for the user-selected embedding slot. Supports OpenAI-compatible
- * `/embeddings` (OpenAI, OpenRouter, NVIDIA NIM, Groq-compatible hosts, local servers in Termux)
+ * `/embeddings` (including Cloudflare Workers AI, Jina, NVIDIA NIM, and local servers)
  * and Google Gemini `batchEmbedContents`.
  */
 class EmbeddingClient(private val http: OkHttpClient) {
@@ -83,28 +104,64 @@ class EmbeddingClient(private val http: OkHttpClient) {
     }
 
     private suspend fun openAi(p: ProviderSetting.OpenAI, model: Model, texts: List<String>, role: EmbedRole): List<FloatArray> {
-        val url = p.baseUrl.trimEnd('/') + "/embeddings"
+        val base = try {
+            openAiEmbeddingBaseUrl(p.baseUrl)
+        } catch (_: IllegalArgumentException) {
+            throw LegalModelException("Invalid embedding URL; enter an HTTP(S) API base URL or full /embeddings endpoint")
+        }
+        if (base.host == "api.cloudflare.com" && !base.isCloudflareWorkersAi()) {
+            throw LegalModelException("Use https://api.cloudflare.com/client/v4/accounts/<account_id>/ai/v1 with your real 32-character Workers AI account ID")
+        }
+        val url = base.withOpenAiPath("embeddings")
+        val modelId = model.modelId.trim().let { if (base.isJinaEmbeddings()) jinaEmbeddingModelId(it) else it }
+        if (modelId.isBlank()) throw LegalModelException("Enter an embedding model ID")
         val body = buildJsonObject {
-            put("model", model.modelId)
+            put("model", modelId)
             put("input", buildJsonArray { texts.forEach { add(it) } })
-            put("encoding_format", "float")
-            if (isNvidia(p.baseUrl)) {
-                put("input_type", if (role == EmbedRole.QUERY) "query" else "passage")
-                put("truncate", "END")
+            val inputType = if (role == EmbedRole.QUERY) "query" else "passage"
+            when {
+                base.isJinaEmbeddings() -> {
+                    put("embedding_type", "float")
+                    if (jinaUsesRetrievalTask(modelId)) put("task", "retrieval.$inputType")
+                }
+                base.isMapleEmbeddings() -> {
+                    put("encoding_format", "float")
+                    put("input_type", inputType)
+                }
+                base.isCloudflareWorkersAi() -> Unit // documented {model,input}; float output by default
+                else -> {
+                    put("encoding_format", "float")
+                    if (base.host == "nvidia.com" || base.host.endsWith(".nvidia.com")) {
+                        put("input_type", inputType)
+                        put("truncate", "END")
+                    }
+                }
             }
         }
-        val json = http.postJson(url, body) {
-            headers(p.mergeCustomHeaders(model.customHeaders))
-            header("Authorization", "Bearer ${firstKey(p.apiKey)}")
+        val headers = p.mergeCustomHeaders(model.customHeaders)
+        val key = firstKeyOrNull(p.apiKey)
+        if ((base.isJinaEmbeddings() || base.isCloudflareWorkersAi()) &&
+            key == null && headers["Authorization"].isNullOrBlank()
+        ) {
+            throw LegalModelException("No API token configured for ${base.host}")
         }
-        val data = json["data"]?.jsonArray ?: throw LegalModelException("Embedding response missing `data`")
+        val json = http.postJson(url.toString(), body) {
+            headers(headers)
+            if (base.isMapleEmbeddings()) removeHeader("Authorization")
+            else if (key != null) header("Authorization", "Bearer $key")
+        }
+        val data = json["data"] as? JsonArray
+            ?: throw LegalModelException("Embedding response from ${base.host} is missing `data`")
         val out = arrayOfNulls<FloatArray>(texts.size)
         data.forEachIndexed { i, el ->
-            val o = el.jsonObject
-            val idx = o["index"]?.jsonPrimitive?.int ?: i
-            out[idx] = o["embedding"]!!.jsonArray.let { arr -> FloatArray(arr.size) { arr[it].jsonPrimitive.float } }
+            val o = el as? JsonObject ?: throw LegalModelException("Invalid embedding entry $i")
+            val idx = if ("index" in o) (o["index"] as? JsonPrimitive)?.intOrNull else i
+            if (idx == null || idx !in out.indices || out[idx] != null) {
+                throw LegalModelException("Invalid or duplicate embedding index: $idx")
+            }
+            out[idx] = parseVector(o["embedding"] as? JsonArray, idx)
         }
-        return out.mapIndexed { i, v -> v ?: throw LegalModelException("Embedding missing for input $i") }
+        return validateDimensions(out.mapIndexed { i, v -> v ?: throw LegalModelException("Embedding missing for input $i") })
     }
 
     private suspend fun google(p: ProviderSetting.Google, model: Model, texts: List<String>, role: EmbedRole): List<FloatArray> {
@@ -125,8 +182,27 @@ class EmbeddingClient(private val http: OkHttpClient) {
             headers(p.mergeCustomHeaders(model.customHeaders))
             header("x-goog-api-key", firstKey(p.apiKey))
         }
-        val arr = json["embeddings"]?.jsonArray ?: throw LegalModelException("Gemini response missing `embeddings`")
-        return arr.map { e -> e.jsonObject["values"]!!.jsonArray.let { v -> FloatArray(v.size) { v[it].jsonPrimitive.float } } }
+        val arr = json["embeddings"] as? JsonArray ?: throw LegalModelException("Gemini response missing `embeddings`")
+        if (arr.size != texts.size) throw LegalModelException("Expected ${texts.size} Gemini embeddings, received ${arr.size}")
+        return validateDimensions(arr.mapIndexed { i, e -> parseVector((e as? JsonObject)?.get("values") as? JsonArray, i) })
+    }
+
+    private fun parseVector(vector: JsonArray?, index: Int): FloatArray {
+        if (vector.isNullOrEmpty()) throw LegalModelException("Empty or missing embedding for input $index")
+        val values = FloatArray(vector.size) { i ->
+            (vector[i] as? JsonPrimitive)?.takeUnless { it.isString }?.floatOrNull
+                ?.takeIf { it.isFinite() }
+                ?: throw LegalModelException("Invalid number in embedding for input $index")
+        }
+        if (values.all { it == 0f }) throw LegalModelException("Zero vector for input $index")
+        return values
+    }
+
+    private fun validateDimensions(vectors: List<FloatArray>): List<FloatArray> {
+        if (vectors.any { it.size != vectors.first().size }) {
+            throw LegalModelException("Provider returned embeddings with inconsistent dimensions")
+        }
+        return vectors
     }
 }
 
