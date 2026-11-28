@@ -12,6 +12,7 @@ enum class BootstrapProfile(
     val apt: List<String>,
     val apk: List<String>,
     val pip: List<String>,
+    val imports: List<String> = emptyList(),
 ) {
     CORE(
         "core", "Core tools",
@@ -25,7 +26,8 @@ enum class BootstrapProfile(
         "requests, beautifulsoup4, lxml, pdfplumber, pypdf, poppler-utils (pdftotext)",
         apt = listOf("python3-requests", "python3-bs4", "python3-lxml", "poppler-utils"),
         apk = listOf("py3-requests", "py3-beautifulsoup4", "py3-lxml", "poppler-utils"),
-        pip = listOf("pdfplumber", "pypdf"),
+        pip = listOf("requests", "beautifulsoup4", "lxml", "pdfplumber", "pypdf"),
+        imports = listOf("requests", "bs4", "lxml", "pdfplumber", "pypdf"),
     ),
     DRAFTING(
         "drafting", "Drafting",
@@ -33,14 +35,15 @@ enum class BootstrapProfile(
         apt = listOf("pandoc", "python3-docx"),
         apk = listOf("pandoc-cli"),
         pip = listOf("python-docx", "docxtpl"),
+        imports = listOf("docx", "docxtpl"),
     ),
     OCR(
         "ocr", "OCR",
         "tesseract (English), ocrmypdf, ghostscript — offline OCR for scanned records",
         apt = listOf("tesseract-ocr", "tesseract-ocr-eng", "ocrmypdf", "ghostscript"),
         apk = listOf("tesseract-ocr", "tesseract-ocr-data-eng", "ghostscript"),
-        // distro ocrmypdf needs deprecation>=2.1 once pip upgrades Pillow/pdfminer (`~=` is shell-safe unquoted)
-        pip = listOf("ocrmypdf", "deprecation~=2.1"),
+        // APT supplies OCRmyPDF with its system dependencies; only Alpine uses pip.
+        pip = listOf("ocrmypdf"),
     ),
     CITATIONS(
         "citations", "Citations",
@@ -49,21 +52,19 @@ enum class BootstrapProfile(
         apt = listOf("build-essential", "python3-dev"),
         apk = listOf("build-base", "python3-dev"),
         pip = listOf("fast-diff-match-patch", "eyecite", "reporters-db", "courts-db"),
+        imports = listOf("eyecite", "reporters_db", "courts_db"),
     );
 
     companion object {
         fun byId(id: String): BootstrapProfile? = entries.firstOrNull { it.id.equals(id.trim(), true) }
 
-        /**
-         * POSIX sh script installing [profiles] (CORE is always included). pip packages that a
-         * distro package already provides are skipped by pip itself ("already satisfied").
-         */
         /** Marker the app parses for a progress bar: `## STEP <i>/<n> <label>`. */
         const val STEP_PREFIX = "## STEP "
         const val DONE_MARKER = "== done"
         const val FAILED_MARKER = "== failed:"
         /** Path of the generated script inside the rootfs (the workspace files area). */
         const val SCRIPT_PATH = "/workspace/.rikkalaw/bootstrap.sh"
+        const val PYTHON_ENV = "/root/.rikkalaw/venv"
 
         /**
          * POSIX sh script installing [profiles] (CORE is always included).
@@ -78,10 +79,13 @@ enum class BootstrapProfile(
             val selected = (listOf(CORE) + profiles).distinct().sortedBy { it.ordinal }
             fun q(list: List<String>) = list.joinToString(" ")
             val apt = selected.flatMap { it.apt }.distinct()
-            val apk = selected.flatMap { it.apk }.distinct()
             // OCR on apt uses the distro ocrmypdf; apk has no package so pip provides it.
             val pipApt = selected.flatMap { it.pip }.distinct().filterNot { it == "ocrmypdf" }
             val pipApk = selected.flatMap { it.pip }.distinct()
+            val apk = (selected.flatMap { it.apk } +
+                if (pipApk.isNotEmpty()) listOf("py3-virtualenv") else emptyList()).distinct()
+            val imports = selected.flatMap { it.imports }.distinct()
+            val ocrSelected = OCR in selected
             val d = "$"
             return """
                 |#!/bin/sh
@@ -89,6 +93,8 @@ enum class BootstrapProfile(
                 |mkdir -p /root/.rikkalaw
                 |LOG=/root/.rikkalaw/bootstrap.log
                 |RC=/root/.rikkalaw/rc
+                |VENV=$PYTHON_ENV
+                |PY="${d}VENV/bin/python"
                 |echo "== bootstrap ${d}(date) : ${selected.joinToString(" ") { it.id }}" | tee -a "${d}LOG"
                 |export DEBIAN_FRONTEND=noninteractive DEBCONF_NONINTERACTIVE_SEEN=true TZ=Etc/UTC
                 |export PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_ROOT_USER_ACTION=ignore PIP_PROGRESS_BAR=off
@@ -121,6 +127,7 @@ enum class BootstrapProfile(
                 |  else echo "All system packages already installed"; fi
                 |  run ${d}APT clean
                 |  PIPS="${q(pipApt)}"
+                |  IMPORTS="${q(imports)}"
                 |else
                 |  step 1 "Updating package index"
                 |  run apk update || FAILED="${d}FAILED apk-update"
@@ -129,32 +136,49 @@ enum class BootstrapProfile(
                 |    for p in ${q(apk)}; do run apk add --no-cache "${d}p" || FAILED="${d}FAILED ${d}p"; done
                 |  fi
                 |  PIPS="${q(pipApk)}"
+                |  IMPORTS="${q(imports + if (ocrSelected) listOf("ocrmypdf") else emptyList())}"
                 |fi
                 |step 3 "Installing Python packages: ${d}PIPS"
                 |if [ -n "${d}PIPS" ]; then
-                |  if command -v python3 >/dev/null 2>&1; then
-                |    if ! run python3 -m pip install --no-cache-dir --break-system-packages ${d}PIPS; then
+                |  if ! "${d}PY" -I -m pip --version >/dev/null 2>&1; then
+                |    if [ "${d}PM" = apt ]; then
+                |      run /usr/bin/python3 -I -m venv "${d}VENV" || FAILED="${d}FAILED python-venv"
+                |    else
+                |      run /usr/bin/python3 -I -m virtualenv --no-download "${d}VENV" || FAILED="${d}FAILED python-venv"
+                |    fi
+                |  fi
+                |  if "${d}PY" -I -m pip --version >/dev/null 2>&1; then
+                |    if ! run "${d}PY" -I -m pip --isolated install --no-cache-dir ${d}PIPS; then
                 |      for p in ${d}PIPS; do
-                |        run python3 -m pip install --no-cache-dir --break-system-packages "${d}p" || FAILED="${d}FAILED pip:${d}p"
+                |        run "${d}PY" -I -m pip --isolated install --no-cache-dir "${d}p" || FAILED="${d}FAILED pip:${d}p"
                 |      done
                 |    fi
-                |  else FAILED="${d}FAILED python3-missing"; fi
+                |  else FAILED="${d}FAILED venv-pip-missing"; fi
                 |fi
                 |step 4 "Verifying"
                 |echo "== installed tools"
+                |if [ -x "${d}PY" ]; then
+                |  echo "  Toolkit Python: ${d}PY"
+                |  echo "  Activate in a workspace shell: . ${d}VENV/bin/activate"
+                |  export PATH="${d}VENV/bin:${d}PATH"
+                |fi
                 |for t in python3 pip3 curl wget git jq pandoc tesseract ocrmypdf pdftotext; do
                 |  if command -v "${d}t" >/dev/null 2>&1; then echo "  ok  ${d}t"; fi
                 |done
-                |if command -v python3 >/dev/null 2>&1; then
-                |  python3 - <<'PY'
-                |import importlib
-                |for m in ["requests", "bs4", "lxml", "pdfplumber", "pypdf", "docx", "docxtpl", "eyecite"]:
+                |if [ -n "${d}IMPORTS" ] && [ -x "${d}PY" ]; then
+                |  run "${d}PY" -I - ${d}IMPORTS <<'PY' || FAILED="${d}FAILED python-imports"
+                |import importlib, sys
+                |failed = False
+                |for m in sys.argv[1:]:
                 |    try:
                 |        importlib.import_module(m); print("  ok  python:" + m)
-                |    except Exception:
-                |        pass
+                |    except Exception as exc:
+                |        print(f"  failed  python:{m}: {exc}")
+                |        failed = True
+                |sys.exit(int(failed))
                 |PY
                 |fi
+                |${if (ocrSelected) "command -v ocrmypdf >/dev/null 2>&1 || FAILED=\"${d}FAILED ocrmypdf-missing\"" else ":"}
                 |if [ -n "${d}FAILED" ]; then echo "$FAILED_MARKER${d}FAILED (log: ${d}LOG)"; exit 1; fi
                 |echo "$DONE_MARKER (log: ${d}LOG)"
                 |""".trimMargin()

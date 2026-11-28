@@ -33,6 +33,8 @@ import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelAbility
 import me.rerere.ai.provider.Provider
 import me.rerere.ai.provider.ProviderSetting
+import me.rerere.ai.provider.ApiOperation
+import me.rerere.ai.provider.applyApiRoute
 import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.provider.TextGenerationResult
 import me.rerere.ai.provider.providers.google.CODE_ASSIST_SAFETY_CATEGORIES
@@ -80,6 +82,7 @@ class GeminiProvider(
                 .url("$endpoint/v1internal:fetchAvailableModels")
                 .antigravityHeaders(account.accessToken)
                 .post("{}".toRequestBody(JSON_MEDIA_TYPE))
+                .applyApiRoute(providerSetting, ApiOperation.MODELS, baseUrl = endpoint)
                 .build()
         }
         if (!outcome.successful) {
@@ -150,6 +153,7 @@ class GeminiProvider(
                     .addHeader("Content-Type", "application/json")
                     .addHeader("Accept", "text/event-stream")
                     .post(requestBodyText.toRequestBody(JSON_MEDIA_TYPE))
+                    .applyApiRoute(providerSetting, ApiOperation.STREAM_CHAT, params.model.modelId, endpoint)
                     .build()
 
                 when (val outcome = runStreamAttempt(request, adapter, account, params)) {

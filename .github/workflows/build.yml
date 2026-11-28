@@ -164,7 +164,7 @@ jobs:
             echo "fast lane: -PskipLintVital"
             FLAGS="-PskipLintVital"
           fi
-          ./gradlew :app:assemblePure :app:testPureUnitTest :ai:testDebugUnitTest $FLAGS --stacktrace
+          ./gradlew :app:assemblePure :app:testPureUnitTest :ai:testDebugUnitTest :workspace:testDebugUnitTest $FLAGS --stacktrace
 
       - name: Show pure APK sizes
         run: ls -la app/build/outputs/apk/pure/*.apk || true
@@ -189,5 +189,6 @@ jobs:
           path: |
             app/build/reports/tests/
             ai/build/reports/tests/
+            workspace/build/reports/tests/
           if-no-files-found: ignore
           retention-days: 14

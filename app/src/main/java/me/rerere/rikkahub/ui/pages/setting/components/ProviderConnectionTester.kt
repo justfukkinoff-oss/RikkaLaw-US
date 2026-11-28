@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -34,6 +35,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import me.rerere.ai.core.Tool
 import me.rerere.ai.provider.ModelType
 import me.rerere.ai.provider.ProviderManager
@@ -45,6 +47,9 @@ import me.rerere.ai.ui.UIMessagePart
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Connect
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.legal.rag.EmbedRole
+import me.rerere.rikkahub.legal.rag.EmbeddingClient
+import me.rerere.rikkahub.legal.rag.SlotModel
 import me.rerere.rikkahub.ui.components.ai.ModelSelector
 import me.rerere.rikkahub.ui.theme.extendColors
 import me.rerere.rikkahub.utils.UiState
@@ -56,7 +61,7 @@ fun ProviderConnectionTester(
 ) {
     var showTestDialog by remember { mutableStateOf(false) }
     val providerManager = koinInject<ProviderManager>()
-    val scope = rememberCoroutineScope()
+    val embeddingClient = koinInject<EmbeddingClient>()
     val context = LocalContext.current
 
     IconButton(onClick = { showTestDialog = true }) {
@@ -64,18 +69,27 @@ fun ProviderConnectionTester(
     }
 
     if (showTestDialog) {
-        var model by remember(internalProvider) {
-            mutableStateOf(internalProvider.models.firstOrNull { it.type == ModelType.CHAT })
+        val scope = rememberCoroutineScope()
+        val hasChat = internalProvider.models.any { it.type == ModelType.CHAT }
+        val hasEmbedding = internalProvider.models.any { it.type == ModelType.EMBEDDING }
+        var testType by remember(internalProvider) {
+            mutableStateOf(if (!hasChat && hasEmbedding) ModelType.EMBEDDING else ModelType.CHAT)
+        }
+        var model by remember(internalProvider, testType) {
+            mutableStateOf(internalProvider.models.firstOrNull { it.type == testType })
         }
         var nonStreamingState: UiState<String> by remember { mutableStateOf(UiState.Idle) }
         var streamingState: UiState<String> by remember { mutableStateOf(UiState.Idle) }
         var toolsState: UiState<String> by remember { mutableStateOf(UiState.Idle) }
+        var embeddingState: UiState<String> by remember { mutableStateOf(UiState.Idle) }
         var streamingText by remember { mutableStateOf("") }
+        val testing = listOf(nonStreamingState, streamingState, toolsState, embeddingState).any { it == UiState.Loading }
 
         fun resetStates() {
             nonStreamingState = UiState.Idle
             streamingState = UiState.Idle
             toolsState = UiState.Idle
+            embeddingState = UiState.Idle
             streamingText = ""
         }
 
@@ -86,32 +100,59 @@ fun ProviderConnectionTester(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (hasChat && hasEmbedding) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = testType == ModelType.CHAT,
+                                onClick = { testType = ModelType.CHAT; resetStates() },
+                                label = { Text(stringResource(R.string.setting_provider_page_chat_model)) },
+                                enabled = !testing,
+                            )
+                            FilterChip(
+                                selected = testType == ModelType.EMBEDDING,
+                                onClick = { testType = ModelType.EMBEDDING; resetStates() },
+                                label = { Text(stringResource(R.string.setting_provider_page_embedding_model)) },
+                                enabled = !testing,
+                            )
+                        }
+                    }
                     ModelSelector(
                         modelId = model?.id,
                         providers = listOf(internalProvider),
-                        type = ModelType.CHAT,
+                        type = testType,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        model = it
+                        if (!testing) {
+                            model = it
+                            resetStates()
+                        }
                     }
 
-                    TestResultItem(
-                        label = stringResource(R.string.setting_provider_page_test_non_streaming),
-                        state = nonStreamingState,
-                        resultText = (nonStreamingState as? UiState.Success)?.data ?: ""
-                    )
+                    if (testType == ModelType.EMBEDDING) {
+                        TestResultItem(
+                            label = stringResource(R.string.setting_provider_page_embedding_model),
+                            state = embeddingState,
+                            resultText = (embeddingState as? UiState.Success)?.data.orEmpty()
+                        )
+                    } else {
+                        TestResultItem(
+                            label = stringResource(R.string.setting_provider_page_test_non_streaming),
+                            state = nonStreamingState,
+                            resultText = (nonStreamingState as? UiState.Success)?.data.orEmpty()
+                        )
 
-                    TestResultItem(
-                        label = stringResource(R.string.setting_provider_page_test_streaming),
-                        state = streamingState,
-                        resultText = streamingText
-                    )
+                        TestResultItem(
+                            label = stringResource(R.string.setting_provider_page_test_streaming),
+                            state = streamingState,
+                            resultText = streamingText
+                        )
 
-                    TestResultItem(
-                        label = stringResource(R.string.setting_provider_page_test_tool_call),
-                        state = toolsState,
-                        resultText = (toolsState as? UiState.Success)?.data ?: ""
-                    )
+                        TestResultItem(
+                            label = stringResource(R.string.setting_provider_page_test_tool_call),
+                            state = toolsState,
+                            resultText = (toolsState as? UiState.Success)?.data.orEmpty()
+                        )
+                    }
                 }
             },
             dismissButton = {
@@ -121,10 +162,31 @@ fun ProviderConnectionTester(
             },
             confirmButton = {
                 TextButton(
+                    enabled = model != null && !testing,
                     onClick = {
-                        if (model == null) return@TextButton
-                        val provider = providerManager.getProviderByType(internalProvider)
+                        val selected = model ?: return@TextButton
                         resetStates()
+                        if (testType == ModelType.EMBEDDING) {
+                            embeddingState = UiState.Loading
+                            scope.launch {
+                                try {
+                                    val vector = embeddingClient.embed(
+                                        SlotModel(selected, internalProvider),
+                                        listOf("Embedding connectivity check."),
+                                        EmbedRole.QUERY,
+                                    ).single()
+                                    embeddingState = UiState.Success(context.getString(
+                                        R.string.setting_provider_page_test_embedding_dimensions, vector.size
+                                    ))
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (error: Exception) {
+                                    embeddingState = UiState.Error(error)
+                                }
+                            }
+                            return@TextButton
+                        }
+                        val provider = providerManager.getProviderByType(internalProvider)
                         scope.launch {
                             launch {
                                 runCatching {
@@ -136,9 +198,9 @@ fun ProviderConnectionTester(
                                             UIMessage.user("hello"),
                                         ),
                                         params = TextGenerationParams(
-                                            model = model!!,
-                                            customHeaders = model!!.customHeaders,
-                                            customBody = model!!.customBodies
+                                            model = selected,
+                                            customHeaders = selected.customHeaders,
+                                            customBody = selected.customBodies
                                         )
                                     )
                                     val text = result.message.parts
@@ -157,9 +219,9 @@ fun ProviderConnectionTester(
                                             UIMessage.user("hello"),
                                         ),
                                         params = TextGenerationParams(
-                                            model = model!!,
-                                            customHeaders = model!!.customHeaders,
-                                            customBody = model!!.customBodies
+                                            model = selected,
+                                            customHeaders = selected.customHeaders,
+                                            customBody = selected.customBodies
                                         )
                                     )
                                     flow.collect { chunk ->
@@ -185,10 +247,10 @@ fun ProviderConnectionTester(
                                             UIMessage.user("Use the get_current_time tool."),
                                         ),
                                         params = TextGenerationParams(
-                                            model = model!!,
+                                            model = selected,
                                             tools = listOf(testTool),
-                                            customHeaders = model!!.customHeaders,
-                                            customBody = model!!.customBodies
+                                            customHeaders = selected.customHeaders,
+                                            customBody = selected.customBodies
                                         )
                                     )
                                     val message = result.message

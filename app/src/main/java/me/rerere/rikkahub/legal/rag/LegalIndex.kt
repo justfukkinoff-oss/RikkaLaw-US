@@ -561,37 +561,44 @@ class LegalIndex(context: Context) {
 
     // ---------------------------------------------------------------- vectors
 
-    private class VectorSet(val version: Long, val ids: LongArray, val vectors: Array<FloatArray>, val docIds: LongArray)
+    private class VectorSet(
+        val version: Long, val model: String, val ids: LongArray,
+        val vectors: Array<FloatArray>, val docIds: LongArray,
+    )
 
     private val vectorCache = ConcurrentHashMap<String, VectorSet>()
 
-    private fun vectorsFor(projectId: String): VectorSet {
+    private fun vectorsFor(projectId: String, model: String): VectorSet {
         val v = version.get()
-        vectorCache[projectId]?.takeIf { it.version == v }?.let { return it }
+        vectorCache[projectId]?.takeIf { it.version == v && it.model == model }?.let { return it }
         val ids = ArrayList<Long>()
         val docs = ArrayList<Long>()
         val vecs = ArrayList<FloatArray>()
-        db.query("SELECT id, doc_id, embedding FROM chunks WHERE project_id = ? AND embedding IS NOT NULL", arrayOf<Any?>(projectId)).use { c ->
+        db.query(
+            "SELECT id, doc_id, embedding FROM chunks WHERE project_id = ? AND embed_model = ? AND embedding IS NOT NULL",
+            arrayOf<Any?>(projectId, model),
+        ).use { c ->
             while (c.moveToNext()) {
                 ids += c.getLong(0); docs += c.getLong(1); vecs += VectorMath.fromBytes(c.getBlob(2))
             }
         }
-        return VectorSet(v, ids.toLongArray(), vecs.toTypedArray(), docs.toLongArray()).also { vectorCache[projectId] = it }
+        return VectorSet(v, model, ids.toLongArray(), vecs.toTypedArray(), docs.toLongArray())
+            .also { vectorCache[projectId] = it }
     }
 
     fun allProjectIds(): List<String> =
         db.query("SELECT id FROM projects").use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
 
     /** Brute-force cosine over unit vectors. Fine for tens of thousands of chunks per project. */
-    fun semantic(query: FloatArray, projectIds: List<String>?, docIds: List<Long>?, limit: Int): List<Pair<Long, Float>> {
+    fun semantic(query: FloatArray, model: String, projectIds: List<String>?, docIds: List<Long>?, limit: Int): List<Pair<Long, Float>> {
         val q = VectorMath.normalize(query)
         val docFilter = docIds?.toHashSet()
         val heap = java.util.PriorityQueue<Pair<Long, Float>>(compareBy { it.second })
         for (pid in projectIds ?: allProjectIds()) {
-            val set = vectorsFor(pid)
+            val set = vectorsFor(pid, model)
             for (i in set.ids.indices) {
                 if (docFilter != null && set.docIds[i] !in docFilter) continue
-                if (set.vectors[i].size != q.size) continue // embedded with a different model
+                if (set.vectors[i].size != q.size) continue
                 val s = VectorMath.dot(q, set.vectors[i])
                 if (heap.size < limit) heap.add(set.ids[i] to s)
                 else if (s > heap.peek()!!.second) { heap.poll(); heap.add(set.ids[i] to s) }

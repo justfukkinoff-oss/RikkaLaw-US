@@ -69,6 +69,9 @@ import me.rerere.locallm.litert.LiteRtCatalogEntry
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.api.HuggingFaceModelSearch
 import me.rerere.rikkahub.data.datastore.DEFAULT_PROVIDERS
+import me.rerere.rikkahub.data.datastore.DEFAULT_CLOUDFLARE_PROVIDER_ID
+import me.rerere.rikkahub.data.datastore.CLOUDFLARE_ACCOUNT_PLACEHOLDER
+import me.rerere.rikkahub.data.datastore.cloudflareWorkersBaseUrl
 import me.rerere.hugeicons.stroke.View
 import me.rerere.hugeicons.stroke.ViewOff
 import me.rerere.rikkahub.ui.context.LocalToaster
@@ -348,21 +351,24 @@ private fun ProviderConfigureOpenAI(
         isError = provider.baseUrl.isNotBlank() && !provider.baseUrl.isValidBaseUrl(),
     )
 
-    OutlinedTextField(
-        value = if (provider.useResponseApi) provider.responsesPath else provider.chatCompletionsPath,
-        onValueChange = {
-            onEdit(
-                if (provider.useResponseApi) {
-                    provider.copy(responsesPath = it.trim())
-                } else {
-                    provider.copy(chatCompletionsPath = it.trim())
+    if (provider.id == DEFAULT_CLOUDFLARE_PROVIDER_ID) {
+        val accountId = Regex("""^https://api\.cloudflare\.com/client/v4/accounts/([^/]+)/ai/v1(?:/.*)?$""")
+            .find(provider.baseUrl)?.groupValues?.get(1).orEmpty()
+            .takeUnless { it == CLOUDFLARE_ACCOUNT_PLACEHOLDER }.orEmpty()
+        OutlinedTextField(
+            value = accountId,
+            onValueChange = {
+                if (it.length <= 32 && it.all { c -> c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F' }) {
+                    onEdit(provider.copy(baseUrl = cloudflareWorkersBaseUrl(it)))
                 }
-            )
-        },
-        label = { Text(stringResource(R.string.setting_provider_page_api_path)) },
-        modifier = Modifier.fillMaxWidth(),
-        enabled = !provider.builtIn,
-    )
+            },
+            label = { Text("Cloudflare Account ID") },
+            supportingText = { Text("32 hexadecimal characters from your Cloudflare dashboard") },
+            isError = accountId.isNotEmpty() && accountId.length != 32,
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+        )
+    }
 
     Row(
         modifier = Modifier.fillMaxWidth(),

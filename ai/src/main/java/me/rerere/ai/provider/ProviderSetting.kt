@@ -24,6 +24,7 @@ enum class ClaudePromptCacheTtl(val apiValue: String?) {
 
 @Serializable
 sealed class ProviderSetting {
+    open val apiEndpoints: ApiEndpoints get() = ApiEndpoints()
     abstract val id: Uuid
     abstract val enabled: Boolean
     abstract val name: String
@@ -75,6 +76,7 @@ sealed class ProviderSetting {
         // OpenRouter only: provider-routing preferences emitted as the `provider` object.
         var routing: OpenRouterRouting = OpenRouterRouting(),
         var responsesPath: String = "/responses",
+        override val apiEndpoints: ApiEndpoints = ApiEndpoints(),
     ) : ProviderSetting() {
         override fun addModel(model: Model): ProviderSetting {
             return copy(models = models + model)
@@ -126,6 +128,7 @@ sealed class ProviderSetting {
     @Serializable
     @SerialName("google")
     data class Google(
+        override val apiEndpoints: ApiEndpoints = ApiEndpoints(),
         override var id: Uuid = Uuid.random(),
         override var enabled: Boolean = true,
         override var name: String = "Google",
@@ -194,6 +197,7 @@ sealed class ProviderSetting {
     @Serializable
     @SerialName("claude")
     data class Claude(
+        override val apiEndpoints: ApiEndpoints = ApiEndpoints(),
         override var id: Uuid = Uuid.random(),
         override var enabled: Boolean = true,
         override var name: String = "Claude",
@@ -393,6 +397,7 @@ sealed class ProviderSetting {
     @Serializable
     @SerialName("codex")
     data class Codex(
+        override val apiEndpoints: ApiEndpoints = ApiEndpoints(),
         override var id: Uuid = Uuid.random(),
         override var enabled: Boolean = false,
         override var name: String = "Codex",
@@ -447,6 +452,7 @@ sealed class ProviderSetting {
     @Serializable
     @SerialName("grok")
     data class Grok(
+        override val apiEndpoints: ApiEndpoints = ApiEndpoints(),
         override var id: Uuid = Uuid.random(),
         override var enabled: Boolean = false,
         override var name: String = "Grok",
@@ -501,6 +507,7 @@ sealed class ProviderSetting {
     @Serializable
     @SerialName("gemini_oauth")
     data class GeminiOAuth(
+        override val apiEndpoints: ApiEndpoints = ApiEndpoints(),
         override var id: Uuid = Uuid.random(),
         override var enabled: Boolean = false,
         override var name: String = "Gemini OAuth",
