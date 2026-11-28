@@ -8,6 +8,10 @@ import kotlinx.serialization.json.jsonPrimitive
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelType
 import me.rerere.ai.provider.ProviderSetting
+import me.rerere.ai.provider.ApiEndpoints
+import me.rerere.ai.provider.ApiHttpMethod
+import me.rerere.ai.provider.ApiOperation
+import me.rerere.ai.provider.ApiRoute
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -55,6 +59,24 @@ class EmbeddingClientTest {
             }
         }
         assertTrue(error.message.orEmpty().contains("account ID"))
+    }
+
+    @Test fun `custom embedding route and method are used by the legal client`() {
+        val client = stub { request ->
+            assertEquals("PATCH", request.method)
+            assertEquals("https://example.com/v1/custom/vectors?format=float", request.url.toString())
+            assertEquals("Bearer test-token", request.header("Authorization"))
+            assertEquals("synthetic input", request.bodyJson().getValue("input").jsonArray.single().jsonPrimitive.content)
+            200 to vector
+        }
+        val original = slot("https://example.com/v1")
+        val provider = (original.provider as ProviderSetting.OpenAI).copy(apiEndpoints = ApiEndpoints(
+            routes = mapOf(ApiOperation.EMBEDDINGS to ApiRoute("/custom/vectors?format=float", ApiHttpMethod.PATCH)),
+        ))
+        val result = runBlocking {
+            client.embed(original.copy(provider = provider), listOf("synthetic input"), EmbedRole.QUERY)
+        }
+        assertArrayEquals(floatArrayOf(0.25f, 0.5f), result.single(), 0f)
     }
 
     @Test fun `Jina uses inference model name and separate passage and query tasks`() {

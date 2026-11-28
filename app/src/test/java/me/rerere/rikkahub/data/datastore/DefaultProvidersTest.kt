@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.data.datastore
 
 import me.rerere.ai.provider.ProviderSetting
+import me.rerere.ai.provider.ModelType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -10,13 +11,26 @@ class DefaultProvidersTest {
     @Test
     fun `default providers are the legal-build set`() {
         assertEquals(
-            listOf("Google Gemini", "Google Gemini (OAuth)", "OpenRouter", "Groq", "NVIDIA NIM"),
+            listOf("Google Gemini", "Google Gemini (OAuth)", "OpenRouter", "Groq", "NVIDIA NIM", "Cloudflare Workers AI"),
             DEFAULT_PROVIDERS.map { it.name },
         )
         val nvidia = DEFAULT_PROVIDERS.filterIsInstance<ProviderSetting.OpenAI>().single { it.name == "NVIDIA NIM" }
         assertEquals("https://integrate.api.nvidia.com/v1", nvidia.baseUrl)
         assertTrue(nvidia.builtIn)
         assertFalse(DEFAULT_PROVIDERS.any { it.name == "Vercel AI Gateway" })
+    }
+
+    @Test
+    fun `Cloudflare preset is disabled and has stable embedding choices`() {
+        val provider = DEFAULT_PROVIDERS.single { it.id == DEFAULT_CLOUDFLARE_PROVIDER_ID } as ProviderSetting.OpenAI
+        assertFalse(provider.enabled)
+        assertTrue(provider.builtIn)
+        assertTrue(provider.apiKey.isBlank())
+        assertEquals(cloudflareWorkersBaseUrl(""), provider.baseUrl)
+        assertEquals(
+            listOf("@cf/baai/bge-large-en-v1.5", "@cf/qwen/qwen3-embedding-0.6b"),
+            provider.models.filter { it.type == ModelType.EMBEDDING }.map { it.modelId },
+        )
     }
 
     @Test

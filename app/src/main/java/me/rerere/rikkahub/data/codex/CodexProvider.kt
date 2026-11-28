@@ -38,6 +38,8 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.ResponseBody.Companion.asResponseBody
+import me.rerere.ai.provider.ApiOperation
+import me.rerere.ai.provider.applyApiRoute
 
 class CodexProvider(
     private val client: OkHttpClient,
@@ -53,6 +55,7 @@ class CodexProvider(
                 .url("$CODEX_API_BASE/models?client_version=$CLIENT_VERSION")
                 .codexHeaders(account)
                 .get()
+                .applyApiRoute(providerSetting, ApiOperation.MODELS, baseUrl = CODEX_API_BASE)
                 .build()
             val response = client.newCall(request).await()
             if (!response.isSuccessful) {
@@ -147,6 +150,7 @@ class CodexProvider(
             baseUrl = CODEX_API_BASE,
             apiKey = account.accessToken,
             useResponseApi = true,
+            apiEndpoints = providerSetting.apiEndpoints,
         )
 
     // The Codex backend needs a system/instructions item to behave; fall back to a generic one

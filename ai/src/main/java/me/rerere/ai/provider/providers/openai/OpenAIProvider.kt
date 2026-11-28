@@ -26,6 +26,8 @@ import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelType
 import me.rerere.ai.provider.Provider
 import me.rerere.ai.provider.ProviderSetting
+import me.rerere.ai.provider.ApiOperation
+import me.rerere.ai.provider.applyApiRoute
 import me.rerere.ai.provider.TextGenerationResult
 import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.provider.VideoGenerationParams
@@ -89,7 +91,9 @@ class OpenAIProvider(
     override suspend fun listModels(providerSetting: ProviderSetting.OpenAI): List<Model> =
         withContext(Dispatchers.IO) {
             val base = openAiEmbeddingBaseUrl(providerSetting.baseUrl)
-            if (base.isCloudflareWorkersAi()) return@withContext WORKERS_AI_EMBEDDING_MODELS
+            if (base.isCloudflareWorkersAi() && ApiOperation.MODELS !in providerSetting.apiEndpoints.routes) {
+                return@withContext WORKERS_AI_EMBEDDING_MODELS
+            }
             // OpenRouter's /models returns text-output models only by default, which hides the
             // image-only models (FLUX, Recraft, Seedream, ...). Ask for text and image explicitly.
             val modelsUrl = base.withOpenAiPath("models").newBuilder().apply {
@@ -107,6 +111,7 @@ class OpenAIProvider(
                     }
                 }
                 .get()
+                .applyApiRoute(providerSetting, ApiOperation.MODELS, baseUrl = base.toString())
                 .build()
 
             val bodyStr = client.newCall(request).await().use { response ->
@@ -178,6 +183,7 @@ class OpenAIProvider(
             .headers(providerSetting.mergeCustomHeaders())
             .addHeader("Authorization", "Bearer $key")
             .get()
+            .applyApiRoute(providerSetting, ApiOperation.BALANCE)
             .build()
         val response = client.newCall(request).await()
         if (!response.isSuccessful) {
@@ -308,6 +314,7 @@ class OpenAIProvider(
             .addHeader("Authorization", "Bearer $key")
             .addHeader("Content-Type", "application/json")
             .post(requestBody.toRequestBody("application/json".toMediaType()))
+            .applyApiRoute(providerSetting, ApiOperation.IMAGE, params.model.modelId)
             .configureReferHeaders(providerSetting.baseUrl)
             .build()
 
@@ -670,6 +677,7 @@ class OpenAIProvider(
             .headers(providerSetting.mergeCustomHeaders(params.customHeaders))
             .addHeader("Authorization", "Bearer $key")
             .post(bodyBuilder.build())
+            .applyApiRoute(providerSetting, ApiOperation.IMAGE_EDIT, params.model.modelId)
             .configureReferHeaders(providerSetting.baseUrl)
             .build()
 

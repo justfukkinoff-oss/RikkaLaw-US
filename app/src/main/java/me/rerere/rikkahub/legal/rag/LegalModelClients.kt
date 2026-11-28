@@ -19,6 +19,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ProviderSetting
+import me.rerere.ai.provider.ApiOperation
+import me.rerere.ai.provider.applyApiRoute
 import me.rerere.ai.provider.providers.openai.isCloudflareWorkersAi
 import me.rerere.ai.provider.providers.openai.isJinaEmbeddings
 import me.rerere.ai.provider.providers.openai.isMapleEmbeddings
@@ -152,6 +154,7 @@ class EmbeddingClient(private val http: OkHttpClient) {
             headers(headers)
             if (base.isMapleEmbeddings()) removeHeader("Authorization")
             else if (key != null) header("Authorization", "Bearer $key")
+            applyApiRoute(p, ApiOperation.EMBEDDINGS, modelId, base.toString())
         }
         val data = json["data"] as? JsonArray
             ?: throw LegalModelException("Embedding response from ${base.host} is missing `data`")
@@ -184,6 +187,7 @@ class EmbeddingClient(private val http: OkHttpClient) {
         val json = http.postJson(url, body) {
             headers(p.mergeCustomHeaders(model.customHeaders))
             header("x-goog-api-key", firstKey(p.apiKey))
+            applyApiRoute(p, ApiOperation.EMBEDDINGS, id)
         }
         val arr = json["embeddings"] as? JsonArray ?: throw LegalModelException("Gemini response missing `embeddings`")
         if (arr.size != texts.size) throw LegalModelException("Expected ${texts.size} Gemini embeddings, received ${arr.size}")
@@ -240,7 +244,11 @@ class RerankClient(private val http: OkHttpClient) {
             put("passages", buildJsonArray { passages.forEach { t -> add(buildJsonObject { put("text", t) }) } })
             put("truncate", "END")
         }
-        val json = http.postJson(url, body) { headers(headers); header("Authorization", "Bearer $key") }
+        val json = http.postJson(url, body) {
+            headers(headers)
+            header("Authorization", "Bearer $key")
+            applyApiRoute(p, ApiOperation.RERANK, modelId)
+        }
         val rankings = json["rankings"]?.jsonArray ?: throw LegalModelException("Rerank response missing `rankings`")
         return rankings.map { it.jsonObject["index"]!!.jsonPrimitive.int to it.jsonObject["logit"]!!.jsonPrimitive.double }
             .sortedByDescending { it.second }
@@ -257,7 +265,11 @@ class RerankClient(private val http: OkHttpClient) {
             put("documents", buildJsonArray { passages.forEach { add(it) } })
             put("top_n", topN)
         }
-        val json = http.postJson(url, body) { headers(headers); header("Authorization", "Bearer $key") }
+        val json = http.postJson(url, body) {
+            headers(headers)
+            header("Authorization", "Bearer $key")
+            applyApiRoute(p, ApiOperation.RERANK, modelId)
+        }
         val results: JsonArray = (json["results"] ?: json["data"])?.jsonArray
             ?: throw LegalModelException("Rerank response missing `results`")
         return results.map {

@@ -22,6 +22,8 @@ import me.rerere.ai.provider.ModelAbility
 import me.rerere.ai.provider.ModelType
 import me.rerere.ai.provider.Provider
 import me.rerere.ai.provider.ProviderSetting
+import me.rerere.ai.provider.ApiOperation
+import me.rerere.ai.provider.applyApiRoute
 import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.provider.TextGenerationResult
 import me.rerere.ai.provider.providers.openai.ResponseAPI
@@ -53,6 +55,7 @@ class GrokProvider(
                 .url("$API_BASE/models")
                 .grokHeaders(account)
                 .get()
+                .applyApiRoute(providerSetting, ApiOperation.MODELS, baseUrl = API_BASE)
                 .build()
             val response = client.newCall(request).await()
             if (!response.isSuccessful) {
@@ -126,6 +129,7 @@ class GrokProvider(
             baseUrl = API_BASE,
             apiKey = account.accessToken,
             useResponseApi = true,
+            apiEndpoints = providerSetting.apiEndpoints,
         )
 
     private fun withGrokParams(params: TextGenerationParams, account: GrokAccount): TextGenerationParams {
@@ -201,6 +205,7 @@ class GrokProvider(
             .grokHeaders(account)
             .addHeader("Content-Type", "application/json")
             .post(json.encodeToString(body).toRequestBody("application/json".toMediaType()))
+            .applyApiRoute(providerSetting, ApiOperation.IMAGE, params.model.modelId, API_BASE)
             .build()
         val items = withContext(Dispatchers.IO) {
             val response = client.newCall(request).await()

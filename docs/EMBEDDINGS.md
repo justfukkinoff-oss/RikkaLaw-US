@@ -1,5 +1,19 @@
 # Configure an embedding model
 
+## Cloudflare Workers AI
+
+Open **Settings → Providers → Cloudflare Workers AI**. Enter your 32-character Account ID and a [Workers AI API token](https://developers.cloudflare.com/workers-ai/get-started/rest-api/), enable the provider, and save. BGE Large English v1.5 and Qwen3 Embedding 0.6B are already in its model list. Select one in **Settings → Models → Embedding**, then test the connection or retry **Embed pending**.
+
+The [OpenAI-compatible Workers AI API](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/) uses **POST `/embeddings`** under the account's `/ai/v1` base. [Native model search](https://developers.cloudflare.com/api/resources/ai/subresources/models/methods/list/) is a separate **GET `/ai/models/search`**. To inspect it, use **Advanced → Add custom request**; the Cloudflare preset suggests `../models/search`.
+
+## Editing paths and methods
+
+Use **Settings → Providers → your provider → Advanced → API endpoints**. Select an operation such as **Embeddings**, **Chat**, or **Model list**, then choose **Edit route**. A blank path and default method use the provider's existing behavior, including older saved chat/Responses paths. `/embeddings` appends to the API base; a full same-origin URL can target a route outside that prefix, and `{model}` can insert the active model ID in typed routes. GET and HEAD never send a body. The operation still uses its original provider-specific request and response formats.
+
+For another endpoint or payload, save and run a **Custom request** instead. It accepts user-supplied JSON, never attaches chat or case files automatically, does not follow redirects, and shows HTTP status and a response preview. For OAuth and Google service-account providers, custom requests use explicitly configured headers rather than reusing account tokens. On-device providers do not have an HTTP endpoint.
+
+## Provider reference
+
 Add an **OpenAI-compatible** provider in Settings → Providers. Use the base URL below or paste its full `/embeddings` endpoint. The app sends a JSON `POST` to that endpoint; listing models is a separate operation.
 
 | Provider | Base URL | Model ID | API key field |

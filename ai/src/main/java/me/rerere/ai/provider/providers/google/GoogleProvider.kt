@@ -41,6 +41,8 @@ import me.rerere.ai.provider.ModelAbility
 import me.rerere.ai.provider.ModelType
 import me.rerere.ai.provider.Provider
 import me.rerere.ai.provider.ProviderSetting
+import me.rerere.ai.provider.ApiOperation
+import me.rerere.ai.provider.applyApiRoute
 import me.rerere.ai.provider.TextGenerationResult
 import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.provider.providers.PartGroup
@@ -160,6 +162,7 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                     .url(url)
                     .headers(providerSetting.mergeCustomHeaders())
                     .get()
+                    .applyApiRoute(providerSetting, ApiOperation.MODELS)
                     .build()
             )
             val response = client.newCall(request).await()
@@ -224,6 +227,7 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                     json.encodeToString(requestBody).toRequestBody("application/json".toMediaType())
                 )
                 .configureReferHeaders(providerSetting.baseUrl)
+                .applyApiRoute(providerSetting, ApiOperation.CHAT, params.model.modelId)
                 .build()
         )
 
@@ -272,6 +276,7 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                     json.encodeToString(requestBody).toRequestBody("application/json".toMediaType())
                 )
                 .configureReferHeaders(providerSetting.baseUrl)
+                .applyApiRoute(providerSetting, ApiOperation.STREAM_CHAT, params.model.modelId)
                 .build()
         )
 
@@ -1071,6 +1076,7 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                         json.encodeToString(requestBody).toRequestBody("application/json".toMediaType())
                     )
                     .configureReferHeaders(providerSetting.baseUrl)
+                    .applyApiRoute(providerSetting, ApiOperation.IMAGE, params.model.modelId)
                     .build()
             )
 
