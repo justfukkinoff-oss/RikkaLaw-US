@@ -46,10 +46,13 @@ data class SlotModel(val model: Model, val provider: ProviderSetting) {
 
     // Previous Jina requests used the default task, a different vector space.
     val embeddingIndexKey: String
-        get() = if (provider is ProviderSetting.OpenAI &&
-            runCatching { openAiEmbeddingBaseUrl(provider.baseUrl).isJinaEmbeddings() }.getOrDefault(false) &&
-            jinaUsesRetrievalTask(jinaEmbeddingModelId(model.modelId))
-        ) "$label (retrieval)" else label
+        get() {
+            val openAi = provider as? ProviderSetting.OpenAI ?: return label
+            val jina = runCatching { openAiEmbeddingBaseUrl(openAi.baseUrl).isJinaEmbeddings() }.getOrDefault(false)
+            return if (jina && jinaUsesRetrievalTask(jinaEmbeddingModelId(model.modelId.trim()))) {
+                "$label (retrieval)"
+            } else label
+        }
 }
 
 fun Settings.resolveSlot(id: Uuid?): SlotModel? {
