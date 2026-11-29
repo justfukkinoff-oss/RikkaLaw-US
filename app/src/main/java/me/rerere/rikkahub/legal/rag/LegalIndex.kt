@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicLong
 
 private const val TAG = "LegalIndex"
 private const val DB_NAME = "legal_index.db"
-private const val DB_VERSION = 1
+private const val DB_VERSION = 2
 
 @Serializable
 data class LegalProject(
@@ -89,16 +89,18 @@ object EmbedStatus {
  *  - `chunks.embedding` L2-normalized float32 vectors — brute-force cosine, scoped per project.
  *  - `citations`  every authority the extractor found, keyed for exact citation lookup.
  */
-class LegalIndex(context: Context) {
+class LegalIndex(context: Context, databaseName: String = DB_NAME) {
 
     private val helper: SupportSQLiteOpenHelper = RequerySQLiteOpenHelperFactory(
         listOf(RequerySQLiteOpenHelperFactory.ConfigurationOptions { it })
     ).create(
         SupportSQLiteOpenHelper.Configuration.builder(context.applicationContext)
-            .name(DB_NAME)
+            .name(databaseName)
             .callback(object : SupportSQLiteOpenHelper.Callback(DB_VERSION) {
                 override fun onCreate(db: SupportSQLiteDatabase) = createSchema(db)
-                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {
+                    if (oldVersion < 2) LegalCaseMemory.createTable(db)
+                }
                 override fun onOpen(db: SupportSQLiteDatabase) {
                     db.query("PRAGMA foreign_keys=ON").close()
                 }
@@ -132,6 +134,7 @@ class LegalIndex(context: Context) {
                 jurisdiction TEXT NOT NULL DEFAULT '', auto_embed INTEGER NOT NULL DEFAULT 1,
                 created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)"""
         )
+        LegalCaseMemory.createTable(db)
         db.execSQL(
             """CREATE TABLE IF NOT EXISTS documents(
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -216,6 +219,7 @@ class LegalIndex(context: Context) {
             db.execSQL("DELETE FROM chunks WHERE project_id = ?", arrayOf(id))
             db.execSQL("DELETE FROM citations WHERE project_id = ?", arrayOf(id))
             db.execSQL("DELETE FROM documents WHERE project_id = ?", arrayOf(id))
+            db.execSQL("DELETE FROM case_memory WHERE project_id = ?", arrayOf(id))
             db.execSQL("DELETE FROM projects WHERE id = ?", arrayOf(id))
             db.setTransactionSuccessful()
         } finally {

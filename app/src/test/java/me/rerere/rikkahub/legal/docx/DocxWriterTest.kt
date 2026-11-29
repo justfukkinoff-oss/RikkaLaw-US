@@ -56,9 +56,12 @@ class DocxWriterTest {
         assertFalse(doc.contains("[^1]"))
     }
 
-    @Test fun draftBannerIsDefault() {
+    @Test fun headerIsOptIn() {
         val parts = render("Hello")
-        assertTrue(parts.values.any { it.contains(DocxWriter.DRAFT_BANNER) })
+        assertFalse(parts.containsKey("word/header1.xml"))
+        assertFalse(parts.getValue("word/document.xml").contains("headerReference"))
+        val custom = render("Hello", DocxWriter.Options(headerText = "CONFIDENTIAL"))
+        assertTrue(custom.getValue("word/header1.xml").contains("CONFIDENTIAL"))
     }
 
     @Test fun doubleSpacingDefault() {

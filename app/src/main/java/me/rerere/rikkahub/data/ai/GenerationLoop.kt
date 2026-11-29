@@ -36,6 +36,7 @@ import kotlinx.serialization.json.buildJsonObject
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.Tool
 import me.rerere.ai.provider.Model
+import me.rerere.ai.provider.ModelAbility
 import me.rerere.ai.provider.Provider
 import me.rerere.ai.provider.ProviderManager
 import me.rerere.ai.provider.ProviderSetting
@@ -1598,6 +1599,11 @@ class GenerationLoop(
                 recentChatsPrompt = recentChatsPrompt,
                 toolPrompts = toolPrompts,
                 systemAddendum = systemAddendum,
+                policyPrompt = me.rerere.rikkahub.legal.LegalRuntimeContext.describe(
+                    toolNames = tools.mapTo(mutableSetOf()) { it.name },
+                    toolCapable = ModelAbility.TOOL in model.abilities,
+                    workspaceCwd = workspaceCwd,
+                ),
             )
             val systemParts = buildList {
                 if (stableSystem.isNotBlank()) add(UIMessagePart.Text(stableSystem))

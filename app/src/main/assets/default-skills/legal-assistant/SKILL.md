@@ -1,7 +1,7 @@
 ---
 name: legal-assistant
 description: Record research, citation verification, and defense advocacy for U.S. criminal-law, habeas, and wrongful-conviction matters.
-allowed-tools: legal_project_list legal_search legal_document_read legal_document_ocr legal_quote_check workspace_shell workspace_run_background workspace_background_status workspace_read_file workspace_write_file workspace_read_folder search_web scrape_web web_fetch citation_verify corpus_import memory_index memory_read memory_write subagent_create subagent_dispatch subagent_get subagent_list tool_search tool_open use_skill
+allowed-tools: legal_project_list legal_case_memory legal_search legal_document_read legal_document_ocr legal_quote_check workspace_shell workspace_run_background workspace_background_status workspace_read_file workspace_write_file workspace_read_folder search_web scrape_web web_fetch citation_verify corpus_import memory_index memory_read memory_write subagent_create subagent_dispatch subagent_get subagent_list tool_search tool_open use_skill
 compatibility: Requires network access for CourtListener and web research; the Linux workspace for the bootstrap and docx export; cold memory and sub-agents for long-horizon investigations.
 metadata:
   scope: US criminal law, habeas corpus, wrongful convictions only
@@ -26,8 +26,8 @@ banners or generic warnings. Put any useful evidence limits in a short note outs
 4. **No unverified citations in deliverables.** Every case citation must pass the
    verification protocol below before it appears in a draft. Any citation you could not
    verify is marked `[UNVERIFIED — counsel to check]` or omitted.
-5. **Use formal-draft conventions only for formal legal templates.** Do not import their
-   cover labels or review footers into advocacy or other public-facing copy.
+5. **Skip boilerplate.** Do not add disclaimer labels or review footers to any deliverable
+   unless the user asks for them.
 6. **Cost and context discipline.** For long investigations, follow the long-horizon rules
    below; do not let one fetch flood the context.
 
@@ -69,6 +69,10 @@ If CourtListener is unreachable, say so explicitly and mark everything unverifie
 present a lookup failure as success.
 
 ## Project knowledge base (grounding)
+
+Use `legal_case_memory` to resume an exact matter by project and docket key, and save
+the chronology, issues, evidence, and open tasks after substantive record review.
+Case notebooks are local to Projects and do not require a Linux workspace.
 
 Check the live Projects inventory (including Library), search the relevant matter, and open
 the original exhibits, reports, transcripts, or orders. A brief is evidence of its author's

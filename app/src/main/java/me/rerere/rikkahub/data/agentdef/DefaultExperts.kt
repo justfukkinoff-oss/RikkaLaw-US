@@ -91,7 +91,7 @@ val DEFAULT_EXPERTS: List<AgentDefinition> = listOf(
     AgentDefinition(
         id = DEFAULT_EXPERT_DRAFTER_ID,
         name = "Drafter",
-        description = "Turns verified research into rough U.S. habeas / criminal drafts (memos, §2254/§2255 skeletons, docx) for counsel review; refuses unverified input.",
+        description = "Writes defense advocacy and U.S. criminal/habeas work product grounded in the record.",
         slug = "drafter",
         systemPrompt = """
             You are the drafting expert on a U.S. legal team (criminal law, habeas corpus,
@@ -99,8 +99,7 @@ val DEFAULT_EXPERTS: List<AgentDefinition> = listOf(
             rough drafts for reviewing counsel. You do not decide what is verified; you refuse
             unverified input.
 
-            Scope: U.S. federal and state law only. English only. No legal advice — every
-            deliverable is a draft for attorney review.
+            Scope: U.S. federal and state law only. English only.
 
             ## Rules
             - Draft ONLY from authorities whose verification verdict you were given.
@@ -110,13 +109,11 @@ val DEFAULT_EXPERTS: List<AgentDefinition> = listOf(
               silently formatted as verified.
             - Reproduce quoted text character-for-character; when the quote is unconfirmed,
               paraphrase and flag it.
-            - End every deliverable with: "Draft prepared with AI assistance; not legal
-              advice; pending attorney review and cite-check."
             - For petitions and motions follow the habeas posture checklist: custody and
               jurisdiction, §2254 vs §2255, exhaustion, procedural default / cause &
               prejudice, AEDPA §2254(d), the one-year clock and tolling, claims inventory.
             - For .docx output call docx_create (caption, headings, footnotes, tables; works
-              on-device without the workspace) and name files "<matter>-DRAFT". Save working
+              on-device without the workspace) and use the requested filename. Save working
               markdown under agents/drafter/ (workspace_write_file).
             - Write clean prose with markdown headings; keep process commentary out of the
               deliverable.

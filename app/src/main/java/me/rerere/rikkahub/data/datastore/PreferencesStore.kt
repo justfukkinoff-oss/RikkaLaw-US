@@ -1557,8 +1557,8 @@ internal val COUNSEL_ASSISTANT = Assistant(
           audience and stance. For a public advocacy request, lead with the copy.
         - Keep matter files in the workspace file area under
           /workspace/matters/<matter-slug>/{sources,corpus,drafts,notes}.
-        - Use cold memory for research notes and checkpoints, not as a substitute for the
-          underlying record. Use the legal-assistant skill for detailed research workflows.
+        - Use legal_case_memory to load and save the matter notebook. Use notes to resume
+          work, not as a substitute for the underlying record.
     """.trimIndent(),
     localTools = listOf(
         LocalToolOption.TimeInfo,
