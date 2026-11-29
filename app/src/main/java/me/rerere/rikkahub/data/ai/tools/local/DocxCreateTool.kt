@@ -23,8 +23,7 @@ import java.io.File
 
 /*
  * docx_create: renders "legal markdown" into a court-style Word document entirely on device.
- * The DRAFT banner is on by default and can only be replaced by another header, never silently
- * removed, because every output is a rough draft for counsel review.
+ * A document header is included only when requested.
  */
 
 private const val DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -44,12 +43,12 @@ internal fun safeDocxName(raw: String?): String {
 
 fun docxCreateTool(context: Context, index: LegalIndex?, ingestor: LegalIngestor?): Tool = Tool(
     name = "docx_create",
-    description = "Create a Word (.docx) document from legal markdown for counsel review. Supports # / ## / ### " +
+    description = "Create a Word (.docx) document from legal markdown. Supports # / ## / ### " +
         "headings, paragraphs, **bold**, *italic*, <u>underline</u>, > block quotes, - bullets, 1. / a. / i. lists, " +
         "pipe tables, footnotes ([^1] in text with '[^1]: text' definitions), [[pagebreak]], and lines starting " +
         "with [[center]] or [[right]]. Optional court caption (court, left_lines = party block, right_lines = case " +
-        "no./document title). Double-spaced Times New Roman 12 by default with page numbers and the header " +
-        "'DRAFT — PREPARED FOR COUNSEL REVIEW — NOT LEGAL ADVICE'. Use bracketed placeholders like [COUNSEL NAME] " +
+        "no./document title). Double-spaced Times New Roman 12 by default with page numbers and no automatic header. " +
+        "Use bracketed placeholders like [COUNSEL NAME] " +
         "for facts you do not have; never invent record cites. Saves to Downloads/RikkaLaw and can attach the " +
         "draft to a Project so it becomes searchable.",
     parameters = {
@@ -69,7 +68,7 @@ fun docxCreateTool(context: Context, index: LegalIndex?, ingestor: LegalIngestor
                 })
                 put("line_spacing", p("number", "1.0, 1.5 or 2.0 (default 2.0)"))
                 put("font_size", p("integer", "Font size in points (default 12)"))
-                put("header_text", p("string", "Optional replacement header; defaults to the DRAFT banner"))
+                put("header_text", p("string", "Optional user-requested header; omit for no header"))
                 put("project", p("string", "Optional project id or name; the draft is indexed into that project"))
             },
             required = listOf("filename", "content"),
@@ -86,7 +85,7 @@ fun docxCreateTool(context: Context, index: LegalIndex?, ingestor: LegalIngestor
         val opts = DocxWriter.Options(
             sizePt = (o["font_size"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 12).coerceIn(8, 16),
             lineSpacing = (o["line_spacing"]?.jsonPrimitive?.doubleOrNull ?: 2.0).coerceIn(1.0, 3.0),
-            headerText = o.s("header_text") ?: DocxWriter.DRAFT_BANNER,
+            headerText = o.s("header_text"),
             title = title ?: name.removeSuffix(".docx"),
             caption = caption,
         )
@@ -105,7 +104,6 @@ fun docxCreateTool(context: Context, index: LegalIndex?, ingestor: LegalIngestor
                 put("bytes", file.length())
                 public?.let { put("downloads", it) }
                 attached?.let { put("project", it) }
-                put("note", "Draft saved. Counsel must review, cite-check and finalize before any filing.")
             }.toString()
         }.fold(
             onSuccess = { fmTextPart(it) },

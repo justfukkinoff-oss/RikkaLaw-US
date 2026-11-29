@@ -26,6 +26,7 @@ data class SearchHit(
     val heading: String,
     val snippet: String,
     val text: String,
+    val charStart: Int,
     val score: Double,
     val matchedBy: List<String>,
 )
@@ -160,7 +161,7 @@ class LegalRetriever(
             SearchHit(
                 chunkId = id, docId = r.docId, projectId = r.projectId, document = doc.title, docType = doc.docType,
                 pageStart = r.pageStart, pageEnd = r.pageEnd, heading = r.heading,
-                snippet = snippets[id] ?: r.text.take(320), text = r.text, score = score,
+                snippet = snippets[id] ?: r.text.take(320), text = r.text, charStart = r.charStart, score = score,
                 matchedBy = rankings.filterValues { id in it }.keys.toList(),
             )
         }

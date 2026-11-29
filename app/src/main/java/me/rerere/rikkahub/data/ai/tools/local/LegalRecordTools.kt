@@ -19,6 +19,7 @@ import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
 import me.rerere.rikkahub.legal.rag.LegalIndex
 import me.rerere.rikkahub.legal.rag.LegalIngestor
+import me.rerere.rikkahub.legal.rag.LegalRecordWindow
 import me.rerere.rikkahub.legal.rag.LegalRetriever
 import me.rerere.rikkahub.legal.rag.SearchMode
 import java.io.File
@@ -54,29 +55,27 @@ fun legalProjectListTool(index: LegalIndex): Tool = Tool(
     name = "legal_project_list",
     description = "List the user's legal Projects (case files) and the documents indexed in each: " +
         "document id, title, page count, detected type (transcript, opinion, habeas_petition, police_report …), " +
-        "index status (needs_ocr = scanned pages without text) and embedding status. Call this first to learn " +
-        "what record is available before searching.",
+        "index status (needs_ocr = scanned pages without text) and embedding status. Call this for the current " +
+        "inventory before reviewing a case, including after an upload. The inventory covers Projects (including " +
+        "Library), not all workspace files.",
     // Gives the model a live inventory of the case files so it scopes searches to the right
     // project without an extra round-trip. Kept short: names, ids and counts only.
     systemPrompt = { _, _ ->
         runCatching {
             val projects = index.listProjects()
             if (projects.isEmpty()) {
-                "Case record: no Projects exist yet. If the user refers to case documents, ask them to upload " +
-                    "the record in Projects (drawer → Projects) or use legal_project_create + legal_document_ingest."
+                "Projects index snapshot: no projects found. This does not establish that the workspace or " +
+                    "attachments are empty. Check available file tools before asking for files again."
             } else buildString {
                 appendLine("Case record available on this device (pass the project name or id as `project` to scope legal_* tools):")
                 projects.take(25).forEach { p ->
-                    val docs = index.listDocuments(p.id)
                     append("- ").append(p.name).append(" [id ").append(p.id).append("]: ")
-                    append(docs.size).append(" document(s), ").append(docs.sumOf { it.pageCount }).append(" pages")
-                    val ocr = docs.count { it.status == "needs_ocr" }
-                    if (ocr > 0) append(", ").append(ocr).append(" need OCR")
+                    append(p.documentCount).append(" document(s)")
                     appendLine()
                 }
                 if (projects.size > 25) appendLine("- … ${projects.size - 25} more (legal_project_list)")
             }.trim()
-        }.getOrDefault("")
+        }.getOrDefault("Projects inventory is unavailable; this is not evidence that the record is empty.")
     },
     parameters = {
         InputSchema.Obj(
@@ -87,7 +86,9 @@ fun legalProjectListTool(index: LegalIndex): Tool = Tool(
     },
     execute = { input ->
         val only = input.jsonObject.str("project")
-        val projects = index.listProjects().filter { only == null || it.id == only || it.name.contains(only, true) }
+        val projects = index.listProjects().filter {
+            only == null || only.equals("all", true) || it.id == only || it.name.contains(only, true)
+        }
         fmTextPart(buildJsonObject {
             putJsonArray("projects") {
                 projects.forEach { p ->
@@ -111,7 +112,11 @@ fun legalProjectListTool(index: LegalIndex): Tool = Tool(
                     })
                 }
             }
-            if (projects.isEmpty()) put("hint", "No projects yet. The user can create one in Projects, or call legal_project_create.")
+            if (projects.isEmpty()) {
+                put("hint", if (only == null || only.equals("all", true))
+                    "No projects found in this index. Workspace files and attachments are not covered by this check."
+                else "No project matches '$only'. Call legal_project_list without a filter to see the current inventory.")
+            }
         }.toString())
     },
 )
@@ -185,7 +190,8 @@ fun legalSearchTool(index: LegalIndex, retriever: LegalRetriever): Tool = Tool(
         "citation + semantic, fused and reranked), keyword, exact (verbatim substring — use for quotes, names, " +
         "exhibit numbers, '§ 2254(d)'), semantic (meaning), citation (find every place a case/statute is cited). " +
         "Put phrases that must match exactly in double quotes inside the query. Every hit returns document, " +
-        "page range and section heading — cite them as (Doc title at p. N). Results are retrieval only, not findings.",
+        "indexed page range, normalized character offset and section heading. Open the actual source with " +
+        "legal_document_read; matches in a brief are leads, not verification of the cited exhibit.",
     parameters = {
         InputSchema.Obj(
             properties = buildJsonObject {
@@ -221,8 +227,9 @@ fun legalSearchTool(index: LegalIndex, retriever: LegalRetriever): Tool = Tool(
                 out.hits.forEachIndexed { i, h ->
                     add(buildJsonObject {
                         put("rank", i + 1)
-                        put("document", h.document); put("doc_id", h.docId)
+                        put("document", h.document); put("doc_id", h.docId); put("project_id", h.projectId)
                         put("pages", if (h.pageStart == h.pageEnd) "${h.pageStart}" else "${h.pageStart}-${h.pageEnd}")
+                        put("char_start", h.charStart)
                         if (h.heading.isNotBlank()) put("section", h.heading)
                         if (h.docType.isNotBlank()) put("type", h.docType)
                         put("matched_by", buildJsonArray { h.matchedBy.forEach { add(it) } })
@@ -266,15 +273,17 @@ fun legalQuoteCheckTool(index: LegalIndex, retriever: LegalRetriever): Tool = To
 
 fun legalDocumentReadTool(index: LegalIndex): Tool = Tool(
     name = "legal_document_read",
-    description = "Read the full text of an indexed document by page range, with [Page N] markers. Use after " +
-        "legal_search to read surrounding context before characterizing testimony or holdings. " +
-        "Up to 40,000 characters per call; page through long transcripts.",
+    description = "Read the text of an indexed document by page range, with [Page N] markers (index pages; " +
+        "not necessarily printed page numbers). Open the underlying exhibit/transcript/order, not just a filing " +
+        "that cites it. Use char_from near a search hit's char_start for a long unpaginated file. " +
+        "Up to 40,000 characters; if truncated, continue with next_page_from and next_char_from.",
     parameters = {
         InputSchema.Obj(
             properties = buildJsonObject {
                 put("doc_id", prop("integer", "Document id from legal_project_list or legal_search"))
-                put("page_from", prop("integer", "First page (default 1)"))
+                put("page_from", prop("integer", "First indexed page (default: page of char_from, otherwise 1)"))
                 put("page_to", prop("integer", "Last page (default page_from + 9)"))
+                put("char_from", prop("integer", "Optional zero-based character offset in the normalized document"))
             },
             required = listOf("doc_id"),
         )
@@ -284,30 +293,26 @@ fun legalDocumentReadTool(index: LegalIndex): Tool = Tool(
         val docId = o.long("doc_id") ?: return@Tool fmTextPart(fmErrEnvelope("missing_doc_id", "doc_id is required"))
         val doc = index.getDocument(docId) ?: return@Tool fmTextPart(fmErrEnvelope("not_found", "No document $docId"))
         val ft = index.fullText(docId) ?: return@Tool fmTextPart(fmErrEnvelope("not_found", "No text for $docId"))
-        val nums = ft.prepared.pageNumbers
-        val from = (o.int("page_from") ?: 1).coerceAtLeast(1)
-        val to = (o.int("page_to") ?: (from + 9)).coerceAtLeast(from)
-        val sb = StringBuilder()
-        var lastPage = from
-        var truncated = false
-        for (i in nums.indices) {
-            val n = nums[i]
-            if (n < from || n > to) continue
-            val s = ft.prepared.pageStarts[i]
-            val e = if (i + 1 < nums.size) ft.prepared.pageStarts[i + 1] else ft.text.length
-            val pageText = ft.text.substring(s.coerceIn(0, ft.text.length), e.coerceIn(s, ft.text.length)).trim()
-            val block = "[Page $n]\n${pageText.ifEmpty { "(no text layer — scanned page; OCR needed)" }}\n\n"
-            if (sb.length + block.length > READ_MAX_CHARS) {
-                if (sb.isEmpty()) sb.append(block.take(READ_MAX_CHARS))
-                truncated = true; break
-            }
-            sb.append(block); lastPage = n
+        val charFrom = o.int("char_from")
+        if (charFrom != null && charFrom !in 0..ft.text.length) {
+            return@Tool fmTextPart(fmErrEnvelope("invalid_offset", "char_from is outside the indexed text"))
         }
+        val from = (o.int("page_from") ?: charFrom?.let(ft.prepared::pageAt) ?: 1).coerceAtLeast(1)
+        val to = (o.int("page_to") ?: (from + 9L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()).coerceAtLeast(from)
+        val result = LegalRecordWindow.read(ft.prepared, from, to, charFrom, READ_MAX_CHARS)
         fmTextPart(buildJsonObject {
             put("document", doc.title); put("doc_id", docId); put("page_count", doc.pageCount)
-            put("pages_returned", "$from-$lastPage")
-            if (truncated) put("next_page_from", lastPage + 1)
-            put("text", sb.toString().ifEmpty { "(no pages in range $from-$to; document has ${doc.pageCount} pages)" })
+            put("project_id", doc.projectId)
+            if (doc.docType.isNotBlank()) put("type", doc.docType)
+            put("status", doc.status)
+            putJsonArray("indexed_pages") { result.pages.forEach { add(it) } }
+            if (result.pages.isNotEmpty()) put("pages_returned", "${result.pages.first()}-${result.pages.last()}")
+            result.next?.let {
+                put("next_page_from", it.page)
+                put("next_char_from", it.charOffset)
+            }
+            put("text", result.text)
+            if (result.pages.isEmpty()) put("hint", "No indexed pages returned for this range and offset.")
         }.toString())
     },
 )

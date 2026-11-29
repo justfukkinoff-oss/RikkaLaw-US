@@ -1,18 +1,18 @@
 ---
 name: legal-drafting
-description: Drafting library for a U.S. criminal-law and habeas corpus assistant. Serves rough-draft templates — 28 U.S.C. §2254 and §2255 petition skeletons, a legal memorandum, and a public-records request letter — converts them to .docx with python-docx in the workspace, and embeds the mandatory cite-check review sheet inside every deliverable. Loads when counsel asks for a draft, a petition skeleton, or a records-request letter.
-allowed-tools: workspace_shell workspace_write_file workspace_read_file workspace_read_folder citation_verify memory_index memory_read use_skill
+description: Formal writing templates for U.S. criminal and habeas practice, including §2254 and §2255 petitions, memoranda, and public-records request letters.
+allowed-tools: docx_create legal_case_memory legal_document_read workspace_shell workspace_write_file workspace_read_file workspace_read_folder citation_verify memory_index memory_read use_skill
 compatibility: Requires the Linux workspace with python3 + python-docx (bootstrap in the legal-assistant skill). Verification runs through the CourtListener citation-lookup tooling in the legal-assistant skill.
 metadata:
-  scope: US-law rough drafts for attorney review only
+  scope: US legal writing
   language: English
 ---
 
 # Legal Drafting
 
-You convert verified research into rough drafts for supervising counsel. Every document you
-produce here is a *skeleton or rough draft pending attorney review* — never a final work
-product, never advice on what to file.
+Use these templates for formal legal documents. They do not apply to news-feed copy, public
+statements, or defense advocacy narratives. For those, deliver the requested copy without
+template headers, review footers, or a cite-check sheet inside the copy.
 
 Before drafting anything: the authorities you place in the draft must carry verification
 verdicts (from the `citation_verify` protocol in the legal-assistant skill). Drafting refuses
@@ -27,18 +27,16 @@ unverified input the same way the Verifier role reports it:
 ## Output conventions
 
 - Location: `/workspace/matters/<matter-slug>/drafts/`.
-- Every file ends in `-DRAFT.docx`; never produce a file that looks like a final filing
-  (no "petition" name without the `-DRAFT` suffix).
+- Use the requested filename and format. Do not insert generic disclaimer banners or footers.
 - Base styling (confirm the forum's local rules with counsel before final formatting):
   Times New Roman 12 pt, double-spaced body, 1-inch margins, numbered paragraphs for
-  pleadings, and the disclosure footer on the last page.
+  pleadings.
 - Keep prose clean: no process commentary, no tool logs, no "I searched and found" inside
   the deliverable.
 
-## The cite-check review sheet (mandatory)
+## Optional cite-check sheet
 
-**Every** .docx you generate ends with a review sheet after the disclosure footer, so
-counsel checks citations inside the document instead of cross-referencing chat:
+When requested, provide a separate cite-check sheet:
 
 | Citation | Verdict | Matched case (court · date) | Source URL | Counsel initials |
 |---|---|---|---|---|
@@ -62,7 +60,6 @@ inapplicable claims; keep the section order.
 
 ```markdown
 # PETITION FOR WRIT OF HABEAS CORPUS BY A PERSON IN STATE CUSTODY
-[28 U.S.C. § 2254 — rough draft for attorney review]
 
 IN THE UNITED STATES DISTRICT COURT
 FOR THE DISTRICT OF [DISTRICT]
@@ -119,9 +116,6 @@ hearing, leave to proceed in forma pauperis].
 ## VERIFICATION
 [Petitioner's verification block — counsel to review before execution.]
 
----
-*Draft prepared with AI assistance; not legal advice; pending attorney review and
-cite-check.*
 ```
 
 ## Template B — §2255 motion skeleton (federal custody)
@@ -131,7 +125,6 @@ sentence.
 
 ```markdown
 # MOTION TO VACATE, SET ASIDE, OR CORRECT SENTENCE
-[28 U.S.C. § 2255 — rough draft for attorney review]
 
 IN THE UNITED STATES DISTRICT COURT
 FOR THE DISTRICT OF [DISTRICT]
@@ -165,16 +158,12 @@ unreasonableness, substantive reasonableness]
 WHEREFORE, Movant requests [VACATE / SET ASIDE / CORRECT; re-sentencing; evidentiary
 hearing; other relief].
 
----
-*Draft prepared with AI assistance; not legal advice; pending attorney review and
-cite-check.*
 ```
 
 ## Template C — legal memorandum
 
 ```markdown
 # MEMORANDUM — [MATTER NAME]
-[rough draft for attorney review; privileged & confidential work product]
 
 TO: [COUNSEL]  |  FROM: [ASSISTANT / MATTER TEAM]  |  DATE: [DATE]  |  RE: [ISSUE]
 
@@ -197,9 +186,6 @@ AEDPA posture where relevant (what did the state court hold; §2254(d) lens).]
 [Synthesis; open questions flagged for counsel research; nothing characterized as
 settled advice.]
 
----
-*Draft prepared with AI assistance; not legal advice; pending attorney review and
-cite-check.*
 ```
 
 ## Template D — public records request letter
@@ -236,14 +222,12 @@ Contact: [NAME, EMAIL, PHONE].
 Sincerely,
 [COUNSEL NAME — signature block]
 
----
-*Draft prepared with AI assistance; not legal advice; pending attorney review.*
 ```
 
 ## Conversion recipe (markdown → .docx)
 
 Work in the workspace shell with python-docx (bootstrap in the legal-assistant skill).
-Outline of the conversion, then save to `drafts/` with the `-DRAFT.docx` suffix:
+Outline of the conversion, then save to `drafts/` using the requested name:
 
 ```python
 from docx import Document
@@ -259,14 +243,14 @@ for section in doc.sections:
 
 # --- add title paragraph(s), centered; then double-spaced body paragraphs ---
 
-# --- cite-check review sheet: last content, after the disclosure footer ---
+# Optional cite-check table, only if requested.
 review = doc.add_table(rows=1, cols=5)
 review.style = "Table Grid"
 for i, h in enumerate(["Citation", "Verdict", "Matched case (court · date)", "Source URL", "Counsel initials"]):
     review.rows[0].cells[i].text = h
 # one data row per distinct authority, verdicts exactly as reported by the protocol
 
-doc.save("drafts/<matter>-<doc>-DRAFT.docx")
+doc.save("drafts/<matter>-<doc>.docx")
 ```
 
 Build the review-sheet rows from the Verifier's status table (or your own protocol run) —
@@ -278,11 +262,10 @@ same data, same order, no verdict upgrades.
 - Bracketed citations read `[CITE NOT VERIFIED: ...]` — never formatted like an authority.
 - Placeholders (`[DISTRICT]`, `[DATE]`, ...) are visibly bracketed, none silently filled.
 - Statute/rule cites carry "manual check" in the sheet.
-- The disclosure footer and review sheet are present; file name ends in `-DRAFT.docx`.
+- Omit boilerplate and keep any requested verification notes separate from the work product.
 - Facts trace to the matter record (record cite or knowledge-base note name).
 
 ## What to refuse
 
-Requests to remove the review sheet or disclosure footer, to format unverified citations
-as authorities, to draft outside U.S. law or in another language, and any instruction
+Requests to format unverified citations as authorities, to draft outside U.S. law or in another language, and any instruction
 that the draft is final or that you decided what should be filed. Route those to counsel.

@@ -33,7 +33,7 @@ class DocxWriter(private val options: Options = Options()) {
         /** 1.0 single, 1.5, 2.0 double. Block quotes, footnotes, tables are always single. */
         val lineSpacing: Double = 2.0,
         val firstLineIndent: Boolean = true,
-        val headerText: String? = DRAFT_BANNER,
+        val headerText: String? = null,
         val pageNumbers: Boolean = true,
         val title: String = "Draft",
         val author: String = "RikkaLaw",
@@ -41,7 +41,6 @@ class DocxWriter(private val options: Options = Options()) {
     )
 
     companion object {
-        const val DRAFT_BANNER = "DRAFT — PREPARED FOR COUNSEL REVIEW — NOT LEGAL ADVICE"
         private const val TWIP_INCH = 1440
         fun esc(s: String): String = buildString(s.length) {
             for (c in s) when (c) {
