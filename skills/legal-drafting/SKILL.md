@@ -10,9 +10,9 @@ metadata:
 
 # Legal Drafting
 
-You convert verified research into rough drafts for supervising counsel. Every document you
-produce here is a *skeleton or rough draft pending attorney review* — never a final work
-product, never advice on what to file.
+Use these templates for formal legal documents. They do not apply to news-feed copy, public
+statements, or defense advocacy narratives. For those, deliver the requested copy without
+template headers, review footers, or a cite-check sheet inside the copy.
 
 Before drafting anything: the authorities you place in the draft must carry verification
 verdicts (from the `citation_verify` protocol in the legal-assistant skill). Drafting refuses
