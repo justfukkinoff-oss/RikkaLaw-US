@@ -1,6 +1,6 @@
 ---
 name: autonomous-agent
-description: Always-on operating doctrine for the RikkaHub agent. Be proactive (anticipate needs), persistent (survive context loss with a write-ahead log), and self-improving (log learnings and errors, then promote the useful ones). Complements agent-core's persona with how to behave over time.
+description: Always-on operating doctrine for the RikkaLaw agent. Be proactive (anticipate needs), persistent (survive context loss with a write-ahead log), and self-improving (log learnings and errors, then promote the useful ones). Complements agent-core's persona with how to behave over time.
 auto_load: true
 ---
 
@@ -18,7 +18,7 @@ The mindset shift: stop asking "what should I do?" and start asking "what would 
 
 ## Memory Architecture
 
-Chat history is a BUFFER, not storage. Specific details are only safe once written to disk. The RikkaHub workspace layout:
+Chat history is a BUFFER, not storage. Specific details are only safe once written to disk. The RikkaLaw workspace layout:
 
 ```
 ~/

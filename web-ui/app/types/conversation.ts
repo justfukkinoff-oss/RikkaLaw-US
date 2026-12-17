@@ -2,7 +2,7 @@ import type { UIMessage } from "./message";
 
 /**
  * Message node - container for message branching
- * @see app/src/main/java/me/rerere/rikkahub/data/model/Conversation.kt - MessageNode
+ * @see app/src/main/java/me/rerere/rikkalaw/data/model/Conversation.kt - MessageNode
  */
 export interface MessageNode {
   id: string;
@@ -12,7 +12,7 @@ export interface MessageNode {
 
 /**
  * Conversation
- * @see app/src/main/java/me/rerere/rikkahub/data/model/Conversation.kt - Conversation
+ * @see app/src/main/java/me/rerere/rikkalaw/data/model/Conversation.kt - Conversation
  */
 export interface Conversation {
   id: string;
@@ -26,7 +26,7 @@ export interface Conversation {
   lorebookIds?: string[];
   /** Absolute path inside the workspace rootfs */
   workspaceCwd?: string | null;
-  /** 所属文件夹（助手内分组），null 表示未归入任何文件夹 */
+  /** The folder it belongs to (grouped in the assistant), null means it is not classified into any folder */
   folderId?: string | null;
   createAt: number;
   updateAt: number;

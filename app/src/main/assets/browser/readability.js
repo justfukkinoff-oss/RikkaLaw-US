@@ -113,7 +113,7 @@ Readability.prototype = {
   FLAG_WEIGHT_CLASSES: 0x2,
   FLAG_CLEAN_CONDITIONALLY: 0x4,
 
-  // https://developer.mozilla.org/en-US/docs/Web/API/Node/nodeType
+  // https:developer.mozilla.org/en-US/docs/Web/API/Node/nodeType
   ELEMENT_NODE: 1,
   TEXT_NODE: 3,
 
@@ -163,16 +163,16 @@ Readability.prototype = {
     srcsetUrl: /(\S+)(\s+[\d.]+[xw])?(\s*(?:,|$))/g,
     b64DataUrl: /^data:\s*([^\s;,]+)\s*;\s*base64\s*,/i,
     // Commas as used in Latin, Sindhi, Chinese and various other scripts.
-    // see: https://en.wikipedia.org/wiki/Comma#Comma_variants
+    // see: https:en.wikipedia.org/wiki/Comma#Comma_variants
     commas: /\u002C|\u060C|\uFE50|\uFE10|\uFE11|\u2E41|\u2E34|\u2E32|\uFF0C/g,
-    // See: https://schema.org/Article
+    // See: https:schema.org/Article
     jsonLdArticleTypes:
       /^Article|AdvertiserContentArticle|NewsArticle|AnalysisNewsArticle|AskPublicNewsArticle|BackgroundNewsArticle|OpinionNewsArticle|ReportageNewsArticle|ReviewNewsArticle|Report|SatiricalArticle|ScholarlyArticle|MedicalScholarlyArticle|SocialMediaPosting|BlogPosting|LiveBlogPosting|DiscussionForumPosting|TechArticle|APIReference$/,
     // used to see if a node's content matches words commonly used for ad blocks or loading indicators
     adWords:
-      /^(ad(vertising|vertisement)?|pub(licité)?|werb(ung)?|广告|Реклама|Anuncio)$/iu,
+      /^(ad(vertising|vertisement)?|pub(licité)?|werb(ung)?|Реклама|Anuncio)$/iu,
     loadingWords:
-      /^((loading|正在加载|Загрузка|chargement|cargando)(…|\.\.\.)?)$/iu,
+      /^((loading|Загрузка|chargement|cargando)(…|\.\.\.)?)$/iu,
   },
 
   UNLIKELY_ROLES: [
@@ -1211,7 +1211,7 @@ Readability.prototype = {
             childNode = nextSibling;
           }
 
-          // Sites like http://mobile.slate.com encloses each paragraph with a DIV
+          // Sites like http:mobile.slate.com encloses each paragraph with a DIV
           // element. DIVs with only a P element inside and no text content can be
           // safely converted into plain P elements to avoid confusing the scoring
           // algorithm with DIVs with are, in practice, paragraphs.
@@ -2394,7 +2394,7 @@ Readability.prototype = {
           }
         }
 
-        // also check for "null" to work around https://github.com/jsdom/jsdom/issues/2580
+        // also check for "null" to work around https:github.com/jsdom/jsdom/issues/2580
         if (
           (elem.src || (elem.srcset && elem.srcset != "null")) &&
           !elem.className.toLowerCase().includes("lazy")

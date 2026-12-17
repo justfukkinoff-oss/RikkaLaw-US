@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-<style name="Theme.Rikkahub" parent="Theme.Material3.DayNight.NoActionBar" />
+<style name="Theme.Rikkalaw" parent="Theme.Material3.DayNight.NoActionBar" />
 
-<style name="Theme.Rikkahub.ToolHost" parent="Theme.Rikkahub">
+<style name="Theme.Rikkalaw.ToolHost" parent="Theme.Rikkalaw">
     <item name="android:windowBackground">@android:color/transparent</item>
     <item name="android:windowIsTranslucent">true</item>
     <item name="android:windowNoTitle">true</item>
@@ -14,7 +14,7 @@
 <!-- Bottom quick-chat panel hosted by the floating ball. Translucent so whatever app the
      user is in stays visible behind the panel, no dim, no window animation (the panel does
      its own slide-in in Compose). -->
-<style name="Theme.Rikkahub.QuickChat" parent="Theme.Rikkahub">
+<style name="Theme.Rikkalaw.QuickChat" parent="Theme.Rikkalaw">
     <item name="android:windowBackground">@android:color/transparent</item>
     <item name="android:windowIsTranslucent">true</item>
     <item name="android:windowNoTitle">true</item>

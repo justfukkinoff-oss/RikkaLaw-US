@@ -7,7 +7,7 @@ package me.rerere.ai.provider.providers.openai
  * produces from a picked file) or a plain `http(s)` URL.
  *
  * DashScope and Volcengine Ark accept the `data:` URI verbatim, but Zhipu and SiliconFlow document
- * their image field as「图片 URL 或 Base64 编码」— the *bare* base64 payload, with no `data:`
+ * their image field as "image URL or Base64 encoding" — the *bare* base64 payload, with no `data:`
  * prefix — so the prefix is stripped here. Anything that is not a data URI is passed through
  * untouched, which keeps a public URL working for every vendor.
  *

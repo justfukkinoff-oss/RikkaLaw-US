@@ -58,7 +58,7 @@ data class WorkspaceSearchMatch(
     val text: String,
 )
 
-/** 递归目录树的一个条目, [depth] 相对于树的起点目录, 直接子项为 1 */
+/** An entry in a recursive directory tree, [depth] relative to the starting directory of the tree, direct children 1 */
 data class WorkspaceTreeEntry(
     val path: String,
     val name: String,
@@ -78,4 +78,12 @@ data class WorkspaceCommandResult(
     val stderr: String,
     val timedOut: Boolean = false,
     val truncated: Boolean = false,
+    /**
+     * The command ** did not run ** (Rootfs was not installed, proot/loader was missing...), instead of returning non-0 after running.
+     *
+     * The difference between the two is decisive for the upper level: hook and machine acceptance regard "exit != 0" as unqualified work.
+     * Dismiss "infrastructure failure" as "unconcluded". In the past, this type of failure was only reflected in `exitCode = 127`
+     * and stderr, the upper layer cannot tell the difference, so every acceptance in the workspace without Rootfs is judged to be failed.
+     */
+    val infraFailure: Boolean = false,
 )

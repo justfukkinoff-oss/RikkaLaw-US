@@ -12,7 +12,61 @@ import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
-// 公共消息抽象, 具体的Provider实现会转换为API接口需要的DTO
+/**
+ * A drop mark for **User Interjection** (steer).
+ *
+ * Interjection of synthetic messages from [me.rerere.rikkalaw.runtime.tools.ConversationInjections] in the next model
+ * It is drained before requesting; the small line of text on the UI only describes "when it will be seen" and does not mean "it has taken effect":
+ * - [NEXT_STEP]: There is the next model request in this round (task wheel / there are still tools running), which can be seen in the next step.
+ * - [AFTER_TURN]: The model may no longer be requested in this round, and the interruption will be drained before the user's next message.
+ *
+ * It is only used for display and does not participate in the assembly of model requests (what the model sees is the injected text).
+ */
+@Serializable
+enum class MessageInterject {
+    NEXT_STEP,
+    AFTER_TURN,
+}
+
+/**
+ * A message "who said it".
+ *
+ * [USER] / [ASSISTANT] are the derived default identities (see [UIMessage.speaker]); the remaining values ​​indicate that this message is
+ * The App itself writes into the session (task briefing, handover, rework instructions, system notifications, delivery reports, sub-agent summary).
+ *
+ * **Do not change `role`**: App message is still `USER` in the protocol (the input contract of the model remains unchanged), only this field expresses App
+ * identity. Changing role to ASSISTANT will make the model speak to itself.
+ */
+@Serializable
+enum class MessageOrigin {
+    USER,
+    ASSISTANT,
+    /** Mission Launcher Create. */
+    APP_BRIEF,
+    /** Task handover/recovery from checkpoint. */
+    APP_HANDOFF,
+    /** Rework instructions after the user returns or fails the acceptance. */
+    APP_REWORK,
+    /** Timing/event-triggered system notifications. */
+    APP_NOTICE,
+    /** Task delivery report. */
+    APP_REPORT,
+    /** Summary of subagent results. */
+    SUBAGENT_SUMMARY;
+
+    /** Is it "what the App says" (not the user, not the model). */
+    val isApp: Boolean get() = this != USER && this != ASSISTANT
+}
+
+/**
+ * The actual speaker of the message: the explicitly declared [UIMessage.origin] takes precedence, otherwise it is deduced by role.
+ *
+ * Use computed attributes instead of adding values ​​to roles: old messages will be migrated zero-time, and assistant messages will not be mislabeled as USER.
+ */
+val UIMessage.speaker: MessageOrigin
+    get() = origin ?: if (role == MessageRole.USER) MessageOrigin.USER else MessageOrigin.ASSISTANT
+
+// Public message abstraction, the specific Provider implementation will be converted into the DTO required by the API interface
 @Serializable
 data class UIMessage(
     val id: Uuid = Uuid.random(),
@@ -25,7 +79,11 @@ data class UIMessage(
     val modelId: Uuid? = null,
     val usage: TokenUsage? = null,
     val translation: String? = null,
-    // 请求期间生成的内部消息；该标记仅在内存中使用
+    // The drop point mark of the user's interruption; null = normal message. With message JSON persistence, old data is readable by default.
+    val interject: MessageInterject? = null,
+    // Speaker (only given explicitly when the App writes a message); null = derived by role. With message JSON persistence.
+    val origin: MessageOrigin? = null,
+    // Internal message generated during request; this tag is used in memory only
     @Transient
     val isSynthetic: Boolean = false,
 ) {
@@ -89,9 +147,9 @@ data class UIMessage(
 }
 
 /**
- * 判断这个消息是否有有任何用户**可输入内容**
+ 
  *
- * 例如: 文本，图片, 文档
+ * For example: text, pictures, documents
  */
 fun List<UIMessagePart>.isEmptyInputMessage(): Boolean {
     if (this.isEmpty()) return true
@@ -108,7 +166,7 @@ fun List<UIMessagePart>.isEmptyInputMessage(): Boolean {
 }
 
 /**
- * 判断这个消息在UI上是否显示任何内容
+ 
  */
 fun List<UIMessagePart>.isEmptyUIMessage(): Boolean {
     if (this.isEmpty()) return true
@@ -129,61 +187,61 @@ fun List<UIMessagePart>.isEmptyUIMessage(): Boolean {
 }
 
 /**
- * 截断后保留的消息条数占上限的比例
+ * The proportion of the number of messages retained after truncation to the upper limit
  *
- * 越小则截断点前进的步幅越大, 连续命中缓存的轮数越多, 但一次丢弃的上下文也越多
+ * The smaller the value, the greater the step forward of the truncation point, and the more rounds of consecutive hits in the cache, but the more context is discarded at one time.
  */
 private const val CONTEXT_KEEP_RATIO = 0.5f
 
 /**
- * 按阶梯式(滞回)策略限制上下文消息数量
+ * Limit the number of context messages according to the ladder (hysteresis) strategy
  *
- * 与每轮平移一条的滑动窗口不同, 截断点只在消息数越过 [limit] 时才前进一大步,
- * 在此之后的连续多轮里保持不动, 使请求前缀保持稳定, 从而命中提示词缓存。
- * 截断点仅由消息条数推导, 不需要额外持久化状态, 且对追加消息天然稳定。
+ * Unlike a sliding window that shifts one line per round, the truncation point only advances a large step when the number of messages exceeds [limit].
+ * Remain unchanged for multiple consecutive rounds after this to keep the request prefix stable and hit the prompt word cache.
+ * The truncation point is only derived from the number of messages, does not require additional persistence state, and is naturally stable for additional messages.
  *
- * 保留的条数始终落在 `[limit * CONTEXT_KEEP_RATIO, limit)` 区间内。
+ * The number of retained items always falls within the `[limit * CONTEXT_KEEP_RATIO, limit)` interval.
  *
- * @param limit 触发截断的消息条数上限, 小于等于 0 表示不限制
+ * @param limit The upper limit of the number of messages that trigger truncation, less than or equal to 0 means no limit
  */
 fun List<UIMessage>.limitContext(limit: Int): List<UIMessage> {
     if (limit <= 0 || this.size <= limit) return this
 
-    // 截断后回落到的目标条数, 以及两次截断之间截断点前进的步幅
-    // limit 为 1 时无法构造滞回(步幅至少为 1), 此时退化为逐条平移的滑动窗口
+    // The target number of bars to fall back to after truncation, and the step forward of the truncation point between the two truncation
+    // When limit is 1, hysteresis cannot be constructed (the stride is at least 1), and it degenerates into a sliding window that translates step by step.
     val target = (limit * CONTEXT_KEEP_RATIO).roundToInt().coerceIn(1, limit)
     val stride = (limit - target).coerceAtLeast(1)
 
-    // 每越过一级台阶, 截断点前进 stride 条; 台阶之内截断点不动
-    // 上界兜底保证至少保留一条消息, 正常路径(limit >= 2)不会触发
+    // Each time a step is crossed, the truncation point advances by the stride bar; within the step, the truncation point does not move.
+    // The upper bound ensures that at least one message is retained, and the normal path (limit >= 2) will not trigger
     val startIndex = (((this.size - limit) / stride + 1) * stride).coerceAtMost(this.size - 1)
 
     return this.subList(alignContextStart(startIndex), this.size)
 }
 
 /**
- * 将截断起点回退到安全边界, 避免把 tool call 与其结果拆散, 或让上下文从半截的工具调用开始
+ * Move the truncation start point back to a safe boundary to avoid splitting the tool call and its result, or letting the context start with a half-cut tool call
  *
- * 只会向前(下标减小)调整, 因此不会破坏 [limitContext] 保留条数的下界。
- * 调整只依赖 `[0, startIndex]` 区间内的消息, 这部分在追加新消息时不会变化, 结果因此保持稳定。
+ * It will only adjust forward (subscript decreases), so it will not destroy the lower bound of the number of retained items in [limitContext].
+ * The adjustment only relies on messages in the `[0, startIndex]` range. This part will not change when new messages are appended, so the results remain stable.
  */
 private fun List<UIMessage>.alignContextStart(startIndex: Int): Int {
     var adjustedStartIndex = startIndex
 
-    // 循环往前查找, 直到满足所有依赖条件
+    // Loop forward until all dependency conditions are met
     var needsAdjustment = true
     val visitedIndices = mutableSetOf<Int>()
 
     while (needsAdjustment && adjustedStartIndex > 0) {
         needsAdjustment = false
 
-        // 防止无限循环
+        // Prevent infinite loops
         if (adjustedStartIndex in visitedIndices) break
         visitedIndices.add(adjustedStartIndex)
 
         val currentMessage = this[adjustedStartIndex]
 
-        // 如果当前消息包含已执行的tool（有output），往前查找对应的tool call
+        // If the current message contains an executed tool (with output), look forward to the corresponding tool call.
         if (currentMessage.getTools().any { it.isExecuted }) {
             for (i in adjustedStartIndex - 1 downTo 0) {
                 if (this[i].getTools().any { !it.isExecuted }) {
@@ -194,7 +252,7 @@ private fun List<UIMessage>.alignContextStart(startIndex: Int): Int {
             }
         }
 
-        // 如果当前消息包含未执行的tool call，往前查找对应的用户消息
+        // If the current message contains an unexecuted tool call, look forward to the corresponding user message.
         if (currentMessage.getTools().any { !it.isExecuted }) {
             for (i in adjustedStartIndex - 1 downTo 0) {
                 if (this[i].role == MessageRole.USER) {

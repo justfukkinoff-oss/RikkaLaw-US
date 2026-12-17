@@ -8,14 +8,14 @@ import me.rerere.ai.provider.providers.openai.OpenAIProvider
 import okhttp3.OkHttpClient
 
 /**
- * Provider管理器，负责注册和获取Provider实例
+ * Provider manager, responsible for registering and obtaining Provider instances
  */
 class ProviderManager(client: OkHttpClient, context: Context) {
-    // 存储已注册的Provider实例
+    // Store registered Provider instances
     private val providers = mutableMapOf<String, Provider<*>>()
 
     init {
-        // 注册默认Provider
+        // Register the default provider
         registerProvider("openai", OpenAIProvider(client, context))
         registerProvider("google", GoogleProvider(client, context))
         registerProvider("claude", ClaudeProvider(client, context))
@@ -23,20 +23,20 @@ class ProviderManager(client: OkHttpClient, context: Context) {
     }
 
     /**
-     * 注册Provider实例
+     * Register Provider instance
      *
-     * @param name Provider名称
-     * @param provider Provider实例
+     * @param name Provider name
+     * @param provider Provider instance
      */
     fun registerProvider(name: String, provider: Provider<*>) {
         providers[name] = provider
     }
 
     /**
-     * 获取Provider实例
+     * Get Provider instance
      *
-     * @param name Provider名称
-     * @return Provider实例，如果不存在则返回null
+     * @param name Provider name
+     * @return Provider instance, return null if it does not exist
      */
     /**
      * Optional decorator applied to every provider this manager hands out.
@@ -54,10 +54,10 @@ class ProviderManager(client: OkHttpClient, context: Context) {
     }
 
     /**
-     * 根据ProviderSetting获取对应的Provider实例
+     * Get the corresponding Provider instance according to ProviderSetting
      *
-     * @param setting Provider设置
-     * @return Provider实例，如果不存在则返回null
+     * @param setting Provider setting
+     * @return Provider instance, return null if it does not exist
      */
     fun <T : ProviderSetting> getProviderByType(setting: T): Provider<T> {
         @Suppress("UNCHECKED_CAST")

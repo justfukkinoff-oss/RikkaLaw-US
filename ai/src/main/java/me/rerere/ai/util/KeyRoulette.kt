@@ -16,14 +16,14 @@ interface KeyRoulette {
         fun default(): KeyRoulette = DefaultKeyRoulette()
 
         /**
-         * LRU 轮询，持久化存储到 cacheDir/lru_key_roulette.json
-         * 通过 providerId 区分同类型的多个 provider 实例，在 next() 调用时传入
+         * LRU polling, persistent storage to cacheDir/lru_key_roulette.json
+         * Distinguish multiple provider instances of the same type through providerId, which is passed in when calling next()
          */
         fun lru(context: Context): KeyRoulette = LruKeyRoulette(context)
     }
 }
 
-private val SPLIT_KEY_REGEX = "[\\s,]+".toRegex() // 空格换行和逗号
+private val SPLIT_KEY_REGEX = "[\\s,]+".toRegex() // Space breaks and commas
 
 private fun splitKey(key: String): List<String> {
     return key
@@ -45,12 +45,12 @@ private class DefaultKeyRoulette : KeyRoulette {
 }
 
 private const val LRU_CACHE_FILE = "lru_key_roulette.json"
-private const val EXPIRE_DURATION_MS = 24 * 60 * 60 * 1000L // 1 天
+private const val EXPIRE_DURATION_MS = 24 * 60 * 60 * 1000L // 1 day
 
-// 全局文件锁，防止多个 provider 实例并发读写同一文件
+// Global file lock to prevent multiple provider instances from concurrently reading and writing the same file
 private object LruFileLock
 
-// 文件结构: Map<providerId, Map<apiKey, lastUsedTimestamp>>
+// File structure: Map<providerId, Map<apiKey, lastUsedTimestamp>>
 private typealias LruCache = Map<String, Map<String, Long>>
 
 // In-memory mirror of the last known persisted state, guarded by LruFileLock. There
@@ -84,19 +84,19 @@ private class LruKeyRoulette(
             val now = System.currentTimeMillis()
             val allCache = (memoryCache ?: loadCache()).toMutableMap()
 
-            // 取本 provider 的记录，过滤掉已过期条目和不在当前 key 列表中的条目
+            // Get the records of this provider and filter out expired entries and entries not in the current key list
             val providerCache = (allCache[providerId] ?: emptyMap())
                 .filter { (k, lastUsed) -> k in keyList && now - lastUsed < EXPIRE_DURATION_MS }
                 .toMutableMap()
 
-            // 优先选从未使用的 key，否则选最久未使用的
+            // Prioritize keys that have never been used, otherwise choose the keys that have not been used for the longest time.
             val selected = keyList.firstOrNull { it !in providerCache }
                 ?: providerCache.minByOrNull { it.value }!!.key
 
             providerCache[selected] = now
             allCache[providerId] = providerCache
 
-            // 清理整个 provider 条目均已过期的记录
+            // Clean up records where the entire provider entry has expired
             allCache.entries.removeIf { (id, cache) ->
                 id != providerId && cache.values.all { now - it >= EXPIRE_DURATION_MS }
             }

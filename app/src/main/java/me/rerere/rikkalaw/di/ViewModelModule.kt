@@ -1,0 +1,148 @@
+package me.rerere.rikkalaw.di
+
+import me.rerere.rikkalaw.ui.pages.projects.ProjectsVM
+import me.rerere.rikkalaw.ui.pages.assistant.AssistantVM
+import me.rerere.rikkalaw.ui.pages.assistant.detail.AssistantDetailVM
+import me.rerere.rikkalaw.ui.pages.backup.BackupVM
+import me.rerere.rikkalaw.ui.pages.chat.ChatDrawerVM
+import me.rerere.rikkalaw.ui.pages.chat.ChatMissionCreateVM
+import me.rerere.rikkalaw.ui.pages.chat.ChatVM
+import me.rerere.rikkalaw.ui.pages.debug.DebugVM
+import me.rerere.rikkalaw.ui.pages.developer.DeveloperVM
+import me.rerere.rikkalaw.ui.pages.favorite.FavoriteVM
+import me.rerere.rikkalaw.ui.pages.search.SearchVM
+import me.rerere.rikkalaw.ui.pages.history.HistoryVM
+import me.rerere.rikkalaw.ui.pages.stats.StatsVM
+import me.rerere.rikkalaw.ui.pages.imggen.ImgGenVM
+import me.rerere.rikkalaw.ui.pages.videogen.VideoGenVM
+import me.rerere.rikkalaw.ui.pages.extensions.PromptVM
+import me.rerere.rikkalaw.ui.pages.extensions.QuickMessagesVM
+import me.rerere.rikkalaw.ui.pages.extensions.skills.SkillDetailVM
+import me.rerere.rikkalaw.ui.pages.extensions.skills.SkillsVM
+import me.rerere.rikkalaw.ui.pages.extensions.workspace.WorkspaceDetailVM
+import me.rerere.rikkalaw.ui.pages.extensions.workspace.WorkspaceVM
+import me.rerere.rikkalaw.ui.pages.setting.SettingVM
+// P2-32 ssh hosts page
+import me.rerere.rikkalaw.ui.pages.setting.SettingSshViewModel
+import me.rerere.rikkalaw.ui.pages.setting.browser.SettingBrowserViewModel
+import me.rerere.rikkalaw.ui.pages.setting.termux.SettingTermuxViewModel
+import me.rerere.rikkalaw.ui.pages.assistant.detail.EmbeddingModelViewModel
+import me.rerere.rikkalaw.ui.pages.setting.locallm.SettingLocalLlmViewModel
+import me.rerere.rikkalaw.ui.pages.share.handler.ShareHandlerVM
+import me.rerere.rikkalaw.ui.pages.translator.TranslatorVM
+import me.rerere.rikkalaw.ui.pages.setting.doctor.DoctorViewModel
+import me.rerere.rikkalaw.ui.pages.setting.instances.InstancesVM
+import me.rerere.rikkalaw.ui.pages.setting.scheduledjobs.ScheduledJobsViewModel
+import me.rerere.rikkalaw.ui.pages.workbench.MissionDetailVM
+import me.rerere.rikkalaw.ui.pages.workbench.MissionWorkflowsVM
+import me.rerere.rikkalaw.ui.pages.workbench.WorkbenchVM
+import me.rerere.rikkalaw.workflow.ui.WorkflowsViewModel
+import org.koin.core.module.dsl.viewModel
+import org.koin.core.module.dsl.viewModelOf
+import org.koin.dsl.module
+
+val viewModelModule = module {
+    viewModel<ChatVM> { params ->
+        ChatVM(
+            id = params.get(),
+            context = get(),
+            settingsStore = get(),
+            conversationRepo = get(),
+            chatService = get(),
+            filesManager = get(),
+            favoriteRepository = get(),
+            usageLedger = get(),
+        )
+    }
+    viewModelOf(::EmbeddingModelViewModel)
+    viewModelOf(::ChatDrawerVM)
+    viewModelOf(::WorkbenchVM)
+    viewModelOf(::ChatMissionCreateVM)
+    viewModelOf(::MissionWorkflowsVM)
+    viewModel<MissionDetailVM> { params ->
+        MissionDetailVM(
+            missionId = params.get(),
+            missionRepository = get(),
+            artifactsRepository = get(),
+            workspaceRepository = get(),
+            settingsStore = get(),
+            chatService = get(),
+            missionLauncher = get(),
+            snapshotStore = get(),
+            forkService = get(),
+            missionEcho = get(),
+        )
+    }
+    viewModelOf(::SettingVM)
+    viewModelOf(::DebugVM)
+    viewModelOf(::DeveloperVM)
+    viewModelOf(::HistoryVM)
+    viewModelOf(::AssistantVM)
+    viewModel<AssistantDetailVM> {
+        AssistantDetailVM(
+            id = it.get(),
+            settingsStore = get(),
+            memoryRepository = get(),
+            factRepository = get(),
+            filesManager = get(),
+            skillManager = get(),
+            workspaceRepository = get(),
+            // P2-24 — read-only: the sub-agent archive folder picker.
+            folderRepository = get(),
+        )
+    }
+    viewModelOf(::TranslatorVM)
+    viewModel<ShareHandlerVM> {
+        ShareHandlerVM(
+            text = it.get(),
+            settingsStore = get(),
+        )
+    }
+    viewModelOf(::BackupVM)
+    viewModelOf(::ImgGenVM)
+    viewModelOf(::VideoGenVM)
+    viewModelOf(::PromptVM)
+    viewModelOf(::QuickMessagesVM)
+    viewModel<SkillsVM> {
+        SkillsVM(
+            context = get(),
+            skillManager = get(),
+            urlImporter = get(),
+            settingsStore = get(),
+        )
+    }
+    viewModelOf(::SkillDetailVM)
+    viewModelOf(::WorkspaceVM)
+    viewModel<WorkspaceDetailVM> {
+        WorkspaceDetailVM(
+            id = it.get(),
+            repository = get(),
+            terminalSessionManager = get(),
+        )
+    }
+    viewModelOf(::FavoriteVM)
+    viewModelOf(::ProjectsVM)
+    viewModelOf(::SearchVM)
+    viewModelOf(::StatsVM)
+    viewModelOf(::WorkflowsViewModel)
+    viewModelOf(::ScheduledJobsViewModel)
+    viewModelOf(::DoctorViewModel)
+    viewModelOf(::SettingBrowserViewModel)
+    viewModelOf(::SettingTermuxViewModel)
+    // Running instance page (unified entrance of App Host/Shizuku/Workspace/SSH/Termux)
+    viewModelOf(::InstancesVM)
+    // P2-32 ssh hosts page
+    viewModelOf(::SettingSshViewModel)
+
+    // Phase 22A: parameterised by LocalRuntime — one VM instance per provider tile.
+    viewModel<SettingLocalLlmViewModel> { params ->
+        SettingLocalLlmViewModel(
+            runtime = params.get(),
+            context = get(),
+            prefs = get(),
+            httpClient = get(),
+            settingsStore = get(),
+            hfApi = get(),
+        )
+    }
+}

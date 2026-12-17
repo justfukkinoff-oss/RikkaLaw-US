@@ -1,343 +1,343 @@
-# PHASE2 装机实测清单（真机验收 · 逐条勾选）
+# PHASE2 installation test list (real machine acceptance·check items one by one)
 
-> 建立：2026-10-03 ｜ 对应 `PHASE2.md` **§9.1**（唯一硬缺口）
-> 覆盖：二期 11 张卡 + P2-14 四条 + P2-15 一条 ＋ 一期 T-03 假代理复测 ＋ §6 待决 4/5
-> 状态：**全部未跑**（二期所有卡只有 CI + 本地 harness + 结构自查，**零真机验证**）
-> 用法：跑一条 → 勾一条 → 把「证据」列填上（截图名 / logcat 行 / SQL 结果 / 时间）。**留证据是硬要求**，否则等于没测。
+> Established: 2026-10-03 | Corresponding to `PHASE2.md` **§9.1** (the only hard gap)
+> Coverage: 11 cards in the second phase + four P2-14 + one P2-15 + one T-03 fake agent retest in the first phase + §6 pending 4/5
+> Status: **All not running** (all cards in the second phase only have CI + local harness + structural self-inspection, **zero real machine verification**)
+> Usage: Run one → check one → fill in the "evidence" column (screenshot name/logcat row/SQL result/time). **Retaining evidence is a mandatory requirement**, otherwise it means there is no test.
 
 ---
 
-## 0. 前置准备
+## 0. Preparation
 
-| 项 | 内容 |
+| item | content |
 |---|---|
-| 安装包 | **debug 包 `excp.rikkahub.debug`**（一期收尾已装机，与 release 并存）。检查：`pm list packages \| grep rikkahub` |
-| 代码版本 | **master = `e394e221`**（含 P2-14 / P2-15）。装机前确认 APK 来自该 commit 的 CI artifact（`assembleDebug`） |
-| 助手配置 | 建议建两个：**①「全能」**（本地工具全开 + 派子开）**②「混合」**（部分工具 + 派子开）——A 组多数用例要在这两个之间切 |
-| logcat | `logcat -c && logcat \| grep -iE "subagent\|orchestration\|budget"`（Tag 见各条） |
-| 账本查库（可选） | `/data/data/excp.rikkahub.debug/databases/`：`usage_records` 在主库，`agent_definitions` 在 **`agent_definitions.db`**（独立库）。需要 shell 权限（Shizuku 可读） |
-| 语言 | P2-14d 要在 **三语言**（en / zh / zh-rTW）各看一眼 |
+| Installation package | **debug package `excp.rikkalaw.debug`** (installed at the end of the first phase, coexisting with release). Check: `pm list packages \| grep rikkalaw` |
+| code version | **master = `e394e221`** (including P2-14/P2-15). Before installation, confirm that the APK comes from the CI artifact of this commit (`assembleDebug`) |
+| Assistant configuration | It is recommended to build two: **① "All-round"** (all local tools + Paizi open) **②"Mixed"** (some tools + Paizi open) - most use cases in Group A need to be switched between these two |
+| logcat | `logcat -c && logcat \| grep -iE "subagent\|orchestration\|budget"` (see each item for Tag) |
+| Ledger check (optional) | `/data/data/excp.rikkalaw.debug/databases/`: `usage_records` is in the main library, `agent_definitions` is in **`agent_definitions.db`** (independent library). Requires shell permissions (readable by Shizuku) |
+| language | P2-14d Take a look at each of the **three languages** (en/zh/zh-rTW) |
 
-**取证工具速查**
+**Quick Check on Forensic Tools**
 ```bash
-# 当前前台服务（验 P2-08「无活跃 run 时不起服务」）
-dumpsys activity services excp.rikkahub.debug | grep -i foreground
-# 账本行数（验 P2-12a）
-sqlite3 /data/data/excp.rikkahub.debug/databases/rikka_hub "select count(*) from usage_records;"
-# 专家库（验 P2-06 重启后仍在）
-sqlite3 /data/data/excp.rikkahub.debug/databases/agent_definitions.db "select id,name from agent_definitions;"
+# Current front-end service (check P2-08 "No service when there is no active run")
+dumpsys activity services excp.rikkalaw.debug | grep -i foreground
+# Number of ledger lines (check P2-12a)
+sqlite3 /data/data/excp.rikkalaw.debug/databases/rikka_hub "select count(*) from usage_records;"
+# Expert database (check P2-06 is still there after restarting)
+sqlite3 /data/data/excp.rikkalaw.debug/databases/agent_definitions.db "select id,name from agent_definitions;"
 ```
-> 注：库文件名以 `ls /data/data/excp.rikkahub.debug/databases/` 实际为准。
-> 注：A15 要看的是**工具调用的返回体** —— 可让模型把返回体复述出来，或抓 logcat 里该次工具结果。
+> Note: The library file name is subject to the actual `ls /data/data/excp.rikkalaw.debug/databases/`.
+> Note: What A15 depends on is the return body of the **tool call** - you can let the model repeat the return body, or capture the tool results in logcat.
 
 ---
 
-## A. 二期装机实测（逐卡）
+## A. Actual measurement of the second phase installation (card by card)
 
-### A1 · P2-02 逐工具开关
-- ☐ 操作：助手 → 本地工具页 → 末尾「逐工具开关」关掉一个工具（如 `time_info`）→ 重启 App。
-- ☐ 预期：该工具**不再出现在下发的 schema 里**；若模型仍尝试调用，收到 `tool_not_found`；重新打开后恢复。
-- ☐ 证据：___
+### A1 · P2-02 tool-by-tool switch
+- ☐ Operation: Assistant → Local Tools Page → Turn off a tool (such as `time_info`) at the end with "Tool-by-Tool Switch" → Restart the App.
+- ☐ Expectation: The tool **no longer appears in the delivered schema**; if the model still tries to call, `tool_not_found` will be received; it will be restored after reopening.
+- ☐ Evidence: ___
 
-### A2 · P2-04 子 agent 独立工具面 + 无头底线
-- ☐ 操作：建一个专家，给它开一个**父助手未启用**的本地工具 → 用该专家派发一次。
-- ☐ 预期：① 子 agent **能用**该工具；② 被冻结类工具（设备 UI / 逐次确认类 / `subagent_*`）**一律拒绝**，且返回的是**可读信封**（不是挂起等待）。
-- ☐ 证据：___
+### A2 · P2-04 sub-agent independent tool surface + headless bottom line
+- ☐ Operation: Create an expert and open a local tool for it whose **parent assistant is not enabled** → use the expert to dispatch it once.
+- ☐ Expectations: ① Sub-agent **can use** this tool; ② Frozen tools (device UI/sequential confirmation category/`subagent_*`) are **rejected** and a **readable envelope** is returned (not pending).
+- ☐ Evidence: ___
 
-### A3 · P2-05 工具调色板
-- ☐ 操作：专家编辑器 → 打开工具选择调色板。
-- ☐ 预期：能列出本地工具目录，条目带 **`source=LOCAL` 徽章**；搜索框可用；组未开启时给「开启该组」提示。
-- ☐ 证据：___
+### A3 · P2-05 Tool Palette
+- ☐ Action: Expert Editor → Open the tool selection palette.
+- ☐ Expectation: The local tool directory can be listed, and the entry has the **`source=LOCAL` badge**; the search box is available; when the group is not opened, a "Open this group" prompt will be given.
+- ☐ Evidence: ___
 
-### A4 · P2-06 专家库（含迁移与持久化）
-- ☐ 操作：让父模型调 `subagent_create` 建一个专家 → `subagent_list`（`kind=experts`）→ 用名字派发一次 → **杀进程重启**。
-- ☐ 预期：列表可见 → 派发成功 → 重启后**专家仍在**（`agent_definitions.db`）；若从旧版升级，旧的 DataStore `subAgents` 已废弃、`SubAgentProfile` 迁移**不报错**。
-- ☐ 证据：___
+### A4 · P2-06 Expert Library (including migration and persistence)
+- ☐ Operation: Let the parent model call `subagent_create` to create an expert → `subagent_list` (`kind=experts`) → dispatch it once by name → **Kill the process and restart**.
+- ☐ Expectation: The list is visible → Distribution is successful → **experts are still there** after restarting** (`agent_definitions.db`); if you upgrade from an old version, the old DataStore `subAgents` is obsolete and `SubAgentProfile` migrates **without reporting an error**.
+- ☐ Evidence: ___
 
-### A5 · P2-07 预算设置与并发钳制
-- ☐ 操作：助手基本页设「每编排 token 上限」+ 并发数 → 重启；再试填并发 0 与 99。
-- ☐ 预期：设置**持久化**；并发被钳在 **1..8**。
-- ☐ 证据：___
+### A5 · P2-07 Budget Settings and Concurrency Clamping
+- ☐ Operation: Set the "upper limit for each orchestration token" + the number of concurrencies on the basic page of the assistant → restart; try filling in concurrency values ​​of 0 and 99 again.
+- ☐ Expectation: **Persistence** is set; concurrency is clamped at **1..8**.
+- ☐ Evidence: ___
 
-### A6 · P2-08 编排期保活（FGS）
-- ☐ 操作：派一个**后台**子 agent（`run_in_background=true`）→ 锁屏 / 切后台，等它跑完。
-- ☐ 预期：① 编排期**不中断**；② 结束通知到达后**消失**；③ ★ **无活跃 run 时不起服务**（`dumpsys activity services` 里无该 FGS）。
-- ☐ 证据：___
+### A6 · P2-08 Schedule Keep-Alive (FGS)
+- ☐ Operation: Send a **background** sub-agent (`run_in_background=true`) → lock the screen/cut the background and wait for it to finish running.
+- ☐ Expectations: ① **No interruption** during the orchestration period; ② **Disappear** after the end notification arrives; ③★ **No service when there is no active run** (there is no such FGS in `dumpsys activity services`).
+- ☐ Evidence: ___
 
-### A7 · P2-12a 流式调用进账本（F1 修复）
-- ☐ 操作：跑**一轮含工具的流式对话**（默认流式），结束后查库。
-- ☐ 预期：`usage_records` 出现 **N 条**（N = 实际模型往返数，含每次工具往返）；**不再为零**。
-- ☐ 证据：___
+### A7 · P2-12a streaming call into the ledger (F1 repair)
+- ☐ Operation: Run a round of streaming dialogue with tools (default streaming), and check the database after the end.
+- ☐ Expected: `usage_records` appears **N times** (N = actual number of model round trips, including each tool round trip); **is no longer zero**.
+- ☐ Evidence: ___
 
-### A8 · P2-12b/c 回合视图 + 账本四维卡
-- ☐ 操作：看该回合 footer 的「N 次调用」→ 进统计页「用量账本」。
-- ☐ 预期：footer 次数与账本**一致**；四维卡（助手 / 日 / 用途 / 模型）**有数**、可展开、占比条正常。
-- ☐ 证据：___
+### A8 · P2-12b/c Round View + Ledger 4D Card
+- ☐ Operation: Look at the "N calls" of the footer in this round → enter the statistics page "Usage Ledger".
+- ☐ Expectation: The number of footers is **consistent** with the ledger; the 4D card (Assistant/Day/Purpose/Model) **has the number**, is expandable, and the proportion bar is normal.
+- ☐ Evidence: ___
 
-### A9 · P2-12d 编排树
-- ☐ 操作：派子 agent 跑完 → 统计页「编排树」卡片。
-- ☐ 预期：出现**父→子节点**；token / 成本**按 run 汇总**（**不再是 0**）；最多列最近 50 条 run。
-- ☐ 证据：___
+### A9 · P2-12d Arrangement Tree
+- ☐ Operation: Send the agent to finish → Click the "Arrangement Tree" card on the statistics page.
+- ☐ Expected: **parent → child node** appears; token/cost **summarized by run** (**no longer 0**); up to 50 recent runs are listed.
+- ☐ Evidence: ___
 
-### A10 · P2-13 预算闸（核心）
-- ☐ 操作：给助手设一个**小额度** → 第一次派发 → 第二次派发。
-- ☐ 预期：第一次**放行**；第二次**被拒**，且模型能**读懂** `budget_exceeded` 的原因（信封里 error + detail 可读，不静默失败）。
-- ☐ 证据：___
+### A10 · P2-13 Budget Gate (Core)
+- ☐ Operation: Set a **small amount** for the assistant → first distribution → second distribution.
+- ☐ Expectation: **release** for the first time; **rejected** for the second time, and the model can **understand** the reason for `budget_exceeded` (the error + detail in the envelope is readable, and does not fail silently).
+- ☐ Evidence: ___
 
-### A11 · P2-14a 取消竞态兜底
-- ☐ 操作：派一个子 agent，**在它刚派发、尚 PENDING 时**立刻 `/stop`（或调 `subagent_cancel`）→ 再 `subagent_get` 查它。
-- ☐ 预期：`subagent_get` **不再卡 RUNNING**（终态为 CANCELLED）；**并发槽释放**（能继续派新 run，不被占死）。
-- ☐ 证据：___
+### A11 · P2-14a Cancel the race to the bottom
+- ☐ Operation: dispatch a sub-agent, **when it has just been dispatched and is still PENDING** immediately `/stop` (or call `subagent_cancel`) → `subagent_get` and then check it.
+- ☐ Expectation: `subagent_get` **No longer stuck in RUNNING** (the final state is CANCELLED); **Concurrency slot released** (can continue to send new runs and will not be occupied).
+- ☐ Evidence: ___
 
-### A12 · P2-14b 列表用量字段
-- ☐ 操作：跑一次派发 → `subagent_list` 看条目。
-- ☐ 预期：每条含 **`tokens_in` / `tokens_out` / `calls`**，与 `subagent_get` **同名同值**。
-- ☐ 证据：___
+### A12 · P2-14b List Usage Field
+- ☐ Operation: Run a distribution → `subagent_list` to view the entries.
+- ☐ Expectation: Each entry contains **`tokens_in` / `tokens_out` / `calls`**, which has the same name and the same value as `subagent_get`.
+- ☐ Evidence: ___
 
-### A13 · P2-14c 无会话根派发的 warn
-- ☐ 操作：在**没有会话根**的路径发起派发（cron 任务 / workflow 动作 / 外部自动化），且**配了助手级预算上限**。
-- ☐ 预期：logcat 可见 **warn**（`no orchestration root to enforce against; allowing`）；行为**不变**（仍放行）。
-- ☐ 证据：___
+### A13 · P2-14c Warn issued without session root
+- ☐ Action: Initiate dispatch (cron task/workflow action/external automation) on a path without session root, and configured with an assistant-level budget cap.
+- ☐ Expectation: logcat visible **warn** (`no orchestration root to enforce against; allowing`); behavior **unchanged** (still allowed).
+- ☐ Evidence: ___
 
-### A14 · P2-14d 编排树预算页脚
-- ☐ 操作：配上限 → 统计页编排树。
-- ☐ 预期：页脚显示「**已用 / 预算 / 剩余**」，与账本一致；**三语言**（en / zh / zh-rTW）均正常；超限转错误色。
-- ☐ 证据：___
+### A14 · P2-14d Arrangement tree budget footer
+- ☐ Operation: Set upper limit → Statistics page arrangement tree.
+- ☐ Expectation: The footer displays "**Used/Budget/Remaining**", which is consistent with the ledger; **three languages** (en / zh / zh-rTW) are all normal; the wrong color is changed when the limit is exceeded.
+- ☐ Evidence: ___
 
-### A15 · P2-15 预算剩余额度进派发信封（本轮新增）
-- ☐ 操作：**先不配预算**派发一次，看返回体；**再配一个小额度**派发一次，看返回体。
-- ☐ 预期：
-  - 无上限 ⇒ 返回体**没有** `budget_remaining` 键（与 P2-14 逐字节一致）；
-  - 有上限 ⇒ 返回体**含** `budget_remaining`，且值 = **上限 − 该编排已花**（派发时刻读数，**不含本次**）。
-- ☐ 证据：___
-
----
-
-## B. 一期 T-03 假代理复测（前缀缓存机制定位）
-
-> 背景：一期**真机结论已有**（严重亏损，2026-10-02），缺的是**机制定位**。旧结论「PROGRESSIVE ⇒ 每回合 2%」**已作废**；现存的弱结论是「会话**首**请求 ≈2%，**第二回合起 96~99%**」（同日三个独立会话实测）。
-> ★ `P2-11` 的账本已可用作**同一次复测的证据源**（一次复测两用）。
-
-- ☐ **B1 搭假代理**：把 provider 的 base URL 指向自建代理（自建代理**抓全量请求体**并日志/落盘），用同账号、同助手跑。
-- ☐ **B2 抓 3 个会话**：每个会话发**≥3 轮**，记录每轮的 `cached_tokens` / `prompt_tokens`（从假代理日志 + App 账本双取）。
-- ☐ **B3 结论**：定位「首请求为何 2%」——是 **prompt 前缀首现**（服务端此前无此前缀）？**账号并发**扰动？还是别的机制。给出机制表述 + 数据表。
-- ☐ 证据：___
+### A15 ·P2-15 The remaining amount of the budget will be distributed in an envelope (new in this round)
+- ☐ Operation: **Distribute once without allocating a budget** and see the amount returned; **Allocate a small amount** and distribute once and see the amount returned.
+- ☐ Expectations:
+  - Unlimited ⇒ The return body **has no** `budget_remaining` keys (consistent with P2-14 byte-by-byte);
+  - There is an upper limit ⇒ The returned body** contains** `budget_remaining`, and the value = **upper limit − the arrangement has been spent** (distribution time reading, **excluding this time**).
+- ☐ Evidence: ___
 
 ---
 
-## C. §6 待决 4 / 5（一期尾巴）
+## B. Phase I T-03 fake proxy retest (prefix caching mechanism positioning)
 
-### C1 · T-02 失败路径实测（待决 4）
-- ☐ 操作：`compact_context`（模型主动压缩）触发**失败/边界**路径：上下文过小、超长导致压缩失败、工具返回错误等。
-- ☐ 预期：失败**有可读回执**（不静默、不卡死循环）；原会话状态可继续。
-- ☐ 证据：___
+> Background: The conclusion of the first phase of the real machine has been reached (serious loss, 2026-10-02). What is missing is the positioning of the mechanism. The old conclusion "PROGRESSIVE ⇒ 2% per round" is **obsolete**; the existing weak conclusion is "the first request of the session ≈2%, **96~99%** from the second round" (tested in three independent sessions on the same day).
+> ★ `P2-11`’s ledger can be used as **evidence source** for the same retest (for both retests and once).
 
-### C2 · skill-tester / external-automation 两条路径（待决 5）
-- ☐ 操作：跑 `SkillTestRunner`（skill-tester）与 `ExternalAutomationDispatcher`（external-automation）两条无头路径，各触发一次**需审批的工具**。
-- ☐ 预期：两条都走**同一咽喉点**（`HeadlessToolApprovalPolicy`）：无审批通道时**回信封**而非置 Pending（否则循环空等）。按「同一咽喉点」记账，一条通过即两条同源。
-- ☐ 证据：___
+- ☐ **B1 Use a fake proxy**: Point the provider's base URL to the self-built proxy (the self-built proxy **grabs all request bodies** and logs/places them), and run it with the same account and the same assistant.
+- ☐ **B2 captures 3 sessions**: Each session sends **≥3 rounds**, and records `cached_tokens` / `prompt_tokens` for each round (double taken from the fake agent log + App ledger).
+- ☐ **B3 Conclusion**: Positioning "Why 2% of the first requests" - is the **prompt prefix appearing for the first time** (the server did not have this prefix before)? **Account concurrency** disturbance? Or some other mechanism. Give mechanism description + data table.
+- ☐ Evidence: ___
 
 ---
 
-## 结果汇总（跑完回填）
+## C. §6 Pending 4 / 5 (Tail of the first issue)
 
-| 组 | 条数 | 通过 | 失败 | 备注 |
+### C1 · T-02 failed path test (pending 4)
+- ☐ Operation: `compact_context` (model active compression) triggers **failure/boundary** path: the context is too small or too long, resulting in compression failure, tool return error, etc.
+- ☐ Expectation: Failure **with readable receipt** (not silent, not stuck in an infinite loop); the original session state can be continued.
+- ☐ Evidence: ___
+
+### C2 · skill-tester / external-automation two paths (pending 5)
+- ☐ Operation: Run two headless paths `SkillTestRunner` (skill-tester) and `ExternalAutomationDispatcher` (external-automation), and trigger the **approval-requiring tools** once each.
+- ☐ Expectation: Both go to the same chokepoint (`HeadlessToolApprovalPolicy`): When there is no approval channel, the envelope will be returned instead of Pending (otherwise the loop will be empty). According to the "same throat point" accounting, if one line passes through, the two lines come from the same source.
+- ☐ Evidence: ___
+
+---
+
+## Summary of results (backfilled after running)
+
+| Group | Number of items | pass | fail | Remark |
 |---|---|---|---|---|
-| **A 二期**（11 卡 + P2-14×4 + P2-15×1） | 15 | **15** | 0 | ✅ **2026-10-03 跑完**｜用户结论「**功能基本实现，没有明显恶性 bug**」；过程发现 13 条见 §D（二期内 8 条均**非恶性**） |
-| B 一期 T-03 假代理复测 | 3 | — | — | ⏳ 未跑 |
-| C §6 待决 4/5 | 2 | — | — | ⏳ 未跑 |
+| **A Phase II** (11 cards + P2-14×4 + P2-15×1) | 15 | **15** | 0 | ✅ **Finished on 2026-10-03**|User conclusion "**The function is basically implemented, and there are no obvious vicious bugs**"; 13 items found during the process are shown in §D (8 items in the second phase are all **non-malignant**) |
+| Phase B T-03 fake agent retest | 3 | — | — | ⏳ Not running |
+| C §6 pending 4/5 | 2 | — | — | ⏳ Not running |
 
-**跑完请回写**：`PHASE2.md` §9.1 逐条标 ✅/❌ + 证据指针；若全部通过，§9.1 可整节归档、二期宣布收口。
-
----
-
-## ★ 验收结论（2026-10-03）
-
-> 用户口述结论，作为二期收口依据；逐条证据以 §D 实测记录 + 用户真机实测为准（未逐条回填截图）。
-
-- **A 组（二期 15 条）＝ 通过**：「**二期功能基本实现，没有明显恶性 bug**」（验收清单完成）。
-- **过程发现 13 条问题（§D）**：
-  - **二期内 8 条**：D1 统计口径 · D5 安装权限口径 · D6 统计实时性 · D7 子会话 IA · D8 专家工具面不可见 · D9 UI≠运行时 · D10 可视化 · **D11 编排树 join 键（唯一确诊代码缺陷）** ⇒ **均非恶性，不阻塞收口**。
-  - **二期外 5 条**：D2 工作区 · D3 音视频 · D4 开关 i18n/IA · D12 提供商排序 · D13 备份迁移 ⇒ **产品改进池**（★ D3＝**P2-27**、D4＝**P2-28**、D12＝**P2-17** 均已收口；**仅剩 D2 / D13**）。
-- **唯一确诊代码缺陷＝D11**（`OrchestrationTree.build` 用 `run.id` 查 `usageByRun`，键应为 `run.domainId`）——1 行可修，影响面限编排树展示，**待定是否开卡**。
-- **未跑**：B 组（一期 T-03 假代理复测 3 条）、C 组（§6 待决 4/5）。
-- **仍待判**：⏳ 装机核验 **35 会话** vs 统计页「总对话数 **1**」。
+**Please write back after running**: `PHASE2.md` §9.1 Mark each item ✅/❌ + evidence pointer; if all are passed, §9.1 can be archived as a whole section and closed in the second phase.
 
 ---
 
-## D. 实测发现的问题（滚动记录）
+## ★ Acceptance conclusion (2026-10-03)
 
-> 规则：发现即记（D1、D2…），**先记录不定性**；定性 / 开卡 / 修复另走流程。每条必须带**原始证据**（截图 / logcat / 读数）。
+> The user's oral conclusion will be used as the basis for closing the second phase; each piece of evidence shall be based on §D actual measurement records + the user's actual measurement on the real machine (screenshots will not be backfilled one by one).
+
+- **Group A (15 items in the second phase) = Passed**: "**The second phase functions are basically implemented, and there are no obvious vicious bugs**" (acceptance list completed).
+- **Process found 13 issues (§D)**:
+  - **8 items in the second period**: D1 statistical caliber · D5 installation authority caliber · D6 real-time statistics · D7 sub-session IA · D8 expert tool surface invisible · D9 UI≠ runtime · D10 visualization · **D11 arrangement tree join key (the only confirmed code defect)** ⇒ **None of them are malignant and do not block the closure**.
+  - **5 items outside the second phase**: D2 workspace · D3 audio and video · D4 switch i18n/IA · D12 provider sorting · D13 backup migration ⇒ **Product Improvement Pool** (★ D3=**P2-27**, D4=**P2-28**, D12=**P2-17** have all been closed; **only D2 / D13** remains).
+- **The only confirmed code defect = D11** (`OrchestrationTree.build` use `run.id` to check `usageByRun`, the key should be `run.domainId`) - 1 line can be repaired, affecting the display of the face limit arrangement tree, **pending to open the card**.
+- **Not yet run**: Group B (T-03 fake agent retest 3 items in the first phase), Group C (§6 pending 4/5).
+- **Still to be determined**: ⏳ Installation verification **35 sessions** vs statistics page "Total number of conversations **1**".
+
+---
+
+## D. Problems discovered during actual testing (rolling record)
+
+> Rules: Record as soon as you find it (D1, D2...), **record the uncertainty first**; separate processes for identification/card opening/repair. Each entry must be accompanied by **original evidence** (screenshot/logcat/reading).
 >
-> ★ **索引（2026-10-03 建，随记随更）**
+> ★ **Index (created on 2026-10-03, updated as needed)**
 >
-> | 号 | 一句话 | 性质 | 二期范围内？ |
+> | No. | One sentence | Nature | Within the scope of the second phase? |
 > |---|---|---|---|
-> | D1 | 上方统计卡（`message.usage`，末次）vs 账本（逐次）**5 倍差** | 口径问题 | ✅（P2-12c 已声明口径） |
-> | D2 | 工作区无默认记忆目录 + 不能新建文件夹 | 客户端能力缺失 | ❌ |
-> | D3 | ✅ 音视频无上传入口 ⇒ 多模态专家团受限 | 历史遗留 | ❌（**P2-27 已收口**） |
-> | D4 | 能力开关无中文 + 配置位置突兀 | i18n / IA | ✅（i18n＝P2-20；分组＝**P2-28**） |
-> | D5 | 子代理「安装类」工具被硬拒（建议：可装、默认不启用、UI 开） | 安全口径待重审 | ✅（P2-22 放行 + **P2-29 残留**） |
-> | D6 | 子代理统计**非实时**（结束才补齐）+ 无 `tok/s` | 体验 / 展示 | ✅（P2-12a / 12b；**tok/s 由 P2-26 收口**） |
-> | D7 | 子代理会话与主对话**混在同一列表** | IA / 体验 | ✅（派发机制） |
-> | D8 | 专家配置页**看不到已挂工具**（只能问助手） | 疑似真缺陷 | ✅（P2-05 / 06） |
-> | D9 | UI 标「未开启」的工具**实际可调用**（UI ≠ 运行时） | **真缺陷候选 + 安全** | ✅（P2-04 / 05 / 06） |
-> | D10 | 账本呈现信息有限 ⇒ 图表化 + 日期选择 | 体验 / 可视化 | ✅（P2-12c UI） |
-> | D11 | 编排树「无账本记录」/ token 0 ⇒ **join 键用错**（`run.id` vs `domainId`） | **确诊真缺陷（1 行可修）** | ✅（P2-12d） |
-> | D12 | 提供商列表：已启用者**未置顶** | 纯体验 | ❌（原有功能） |
-> | D13 | 迁移 / 备份简陋：记忆、工作区、助手设置、子 agent 都搬不走 | 客户端能力缺失 | ❌ |
-> | ⏳ | 核验 **35 会话** vs 统计页「总对话数 **1**」 | 待判 | ？ |
+> | D1 | Above statistics card (`message.usage`, last time) vs ledger (successive) **5 times difference** | Caliber issue | ✅ (P2-12c has declared caliber) |
+> | D2 | The workspace has no default memory directory + cannot create new folders | Lack of client capabilities | ❌ |
+> | D3 | ✅ No upload entrance for audio and video ⇒ The multi-modal expert group is limited | Historical legacy | ❌ (**P2-27 has been closed**) |
+> | D4 | The ability switch has no Chinese language + the configuration position is abrupt | i18n / IA | ✅ (i18n=P2-20; grouping=**P2-28**) |
+> | D5 | The sub-agent "installation type" tool was hard rejected (recommendation: installable, not enabled by default, UI enabled) | Security caliber to be reviewed | ✅ (P2-22 released + **P2-29 residual**) |
+> | D6 | Sub-agent statistics **non-real-time** (completed only after the end) + None `tok/s` | Experience / Display | ✅ (P2-12a / 12b; **tok/s closed by P2-26**) |
+> | D7 | Sub-agent conversations are mixed with the main conversation in the same list ** | IA / Experience | ✅ (dispatch mechanism) |
+> | D8 | Expert configuration page **Cannot see the installed tools** (can only ask the assistant) | Suspected real defect | ✅ (P2-05/06) |
+> | D9 | Tools marked "Not Open" in the UI are actually callable** (UI ≠ runtime) | **True defect candidates + security** | ✅ (P2-04/05/06) |
+> | D10 | The ledger presents limited information ⇒ Chart + date selection | Experience / Visualization | ✅ (P2-12c UI) |
+> | D11 | Arrangement tree "no ledger record" / token 0 ⇒ **Join key used incorrectly** (`run.id` vs `domainId`) | **True defect diagnosed (1 line repairable)** | ✅ (P2-12d) |
+> | D12 | Provider List: Enabled ** Not Pinned ** | Pure Experience | ❌ (Original Function) |
+> | D13 | Migration/backup is simple: memory, workspace, assistant settings, and sub-agents cannot be moved | Lack of client capabilities | ❌ |
+> | ⏳ | Verification **35 conversations** vs statistics page "Total number of conversations **1**" | Pending judgment |? |
 
-### D1 · 既有统计卡与账本口径不一致（已定性：口径问题，非代码缺陷）· 2026-10-03
+### D1 · The caliber of the existing statistical card and the ledger are inconsistent (characterized: caliber problem, not code defect) · 2026-10-03
 
-- **发现**：2026-10-03 19:32，装机 debug 包（master `e394e221`）打开统计页
-- **证据**：截图 2 张 → `qa-evidence/b8ab43db-….jpg`（上半）、`qa-evidence/4cc125a3-….jpg`（下半）
-- **用户指认**：**首个问题 = 顶部统计卡与账本对不上**，输入 **27.6K** vs 账本 **130.9K**（≈5 倍）——「**上方的统计口径还是旧的**」
-- **读数**：总对话数 1 ｜ 总消息数 2 ｜ 应用启动次数 1 ｜ 输入 Token 27.6K ｜ 输出 Token 353 ｜ 缓存节省 27.4K ｜ 缓存命中率 99% ｜ 账本（90 天）按日期 `2026-10-03` 5 次调用 130.9K（工具续跑 4×109.2K + 主回合 1×21.7K；模型 / 助手同值）｜ 编排树空态
-- **定性＝口径问题（非缺陷）**：上方卡读 `message.usage`（P2-12c 侦察：`MessageNodeDAO.getTokenStats` 从 `message_node.messages` 里 `json_extract`），下方账本读 `usage_records`；P2-12c 口径① 已拍「既有卡片不动、两源窗口不同、永不相加」。
-- **机制（待代码复核）**：一条 assistant 消息含多轮工具往返，`message.usage` 只留**末次**调用 ⇒ 27.6K；账本逐次入库 5 条 ⇒ 130.9K。**比值 5 ≈ 往返数** ⇒ 会话越长，「上方卡」少算越多（本例少算 ~80%）。
-- **真机体感风险**：同一会话内 5 倍差，且上方文案（「输入 Token」）读起来像会话 / 总量 ⇒ 极易误判消耗。
-- **处置候选（本轮不执行）**：① 既有 token 卡改接账本（统一口径）；② 保留旧卡但加「本回合 / 末次」提示文案；③ 仅文档明示口径、UI 不动。
-- **次要不阻塞**：热力图今天已有活动（1 轮对话 / 5 次调用）却未见明显着色（也可能 2 条消息落在最浅档、与空白同色）⇒ 需对照实现，另记。
-- **一致性附注**：账本四维内部自洽（109.2 + 21.7 = 130.9K）；`99%` 命中率与一期 T-03 结论方向一致（首请求 ≈2%、第二回合起 96~99%），暂不算异常。
+- **Discovery**: 2026-10-03 19:32, install the debug package (master `e394e221`) and open the statistics page
+- **Evidence**: 2 screenshots → `qa-evidence/b8ab43db-….jpg` (upper half), `qa-evidence/4cc125a3-….jpg` (lower half)
+- **User identification**: **First question = The top statistics card does not match the ledger**, input **27.6K** vs ledger **130.9K** (≈5 times) - "**The statistical caliber above is still the old**"
+- **Readings**: Total number of conversations 1 | Total number of messages 2 | Number of application starts 1 | Input Token 27.6K | Output Token 353 | Cache savings 27.4K | Cache hit rate 99% | Ledger (90 days) by date `2026-10-03` 5 calls 130.9K (Tool continuation) 4×109.2K + main round 1×21.7K; model/assistant have the same value)|Arrangement tree empty state
+- **Qualitative = caliber problem (not defective)**: The upper card reads `message.usage` (P2-12c reconnaissance: `MessageNodeDAO.getTokenStats` from `message_node.messages` to `json_extract`), the lower ledger reads `usage_records`; P2-12c caliber ① has been photographed "The existing card does not move, the two source windows are different, and they never add up."
+- **Mechanism (pending code review)**: One assistant message contains multiple rounds of tool round-trips, `message.usage` only retains the **last** call ⇒ 27.6K; the ledger is successively stored in 5 items ⇒ 130.9K. **Ratio 5 ≈ Number of Round Trips** ⇒ The longer the session, the more the “top card” will be undercounted (~80% undercounted in this example).
+- **Real machine physical risk**: 5 times difference within the same session, and the copy above ("Enter Token") reads like session/total amount ⇒ It is easy to misjudge consumption.
+- **Disposal candidates (not executed in this round)**: ① Change the existing token card to the ledger (unified caliber); ② Keep the old card but add "this round/last time" prompt copy; ③ Only the caliber is stated in the document and the UI remains unchanged.
+- **Minor non-blocking**: The heat map has activities today (1 round of dialogue / 5 calls) but no obvious coloring (it is possible that 2 messages fall into the lightest level and are the same color as the blank) ⇒ Need to be compared and implemented, note separately.
+- **Consistency Note**: The four-dimensional ledger is internally self-consistent (109.2 + 21.7 = 130.9K); the hit rate of `99%` is in the same direction as the conclusion of the first phase of T-03 (first request ≈2%, 96~99% from the second round), and is not considered abnormal for the time being.
 
-### D2 · 工作区缺「默认记忆目录」与「新建文件夹」入口（非 bug · 功能 / 体验缺失）· 2026-10-03
+### D2 · The workspace lacks the "Default Memory Directory" and "New Folder" entries (non-bug · lack of function/experience) · 2026-10-03
 
-- **发现**：2026-10-03，用户实测（无截图）
-- **现象**：
-  1. **工作区没有默认自动生成的记忆存储目录** —— 现 `/workspace/memory-archive/` 是 **2026-09-28 手动建的**，不是 app 预置；工作区首次打开是空目录、无任何结构。
-  2. **用户无法在工作区 UI 手动创建文件夹** —— 工作区文件页没有「新建文件夹」入口。
-- **影响**：记忆冷储存目录 / 项目目录只能由 **agent 工具**（`workspace_create_folder` 等）创建；用户自己在 UI 侧无法组织文件结构，也看不到「该往哪放记忆」的默认约定。
-- **性质**：RikkaHub 客户端**产品能力缺失 / 体验问题**，**非二期纯化引入的缺陷**（与 §9.2「口径声明」同类：不是 bug，但需明示 / 后续补）。
-- **候选**：① 工作区首次使用自动落默认结构（如 `memory/` + `projects/`）；② 文件页补「新建文件夹」（连带重命名 / 移动）。
+- **Discovery**: 2026-10-03, user actual test (no screenshots)
+- **Phenomenon**:
+  1. **The workspace does not have a memory storage directory that is automatically generated by default** - The current `/workspace/memory-archive/` was manually built on **2026-09-28** and is not an app preset; when the workspace is opened for the first time, it is an empty directory without any structure.
+  2. **Users cannot manually create folders in the workspace UI** - There is no "New Folder" entry on the workspace file page.
+- **Impact**: The memory cold storage directory/project directory can only be created by the **agent tool** (`workspace_create_folder`, etc.); the user cannot organize the file structure on the UI side, and cannot see the default convention of "where to put the memory."
+- **Nature**: RikkaLaw client **product capability lack/experience issues**, **defects not introduced during the second phase of purification** (similar to §9.2 "Caliber Statement": not a bug, but needs to be stated/subsequently supplemented).
+- **Candidates**: ① The first time the workspace is used, the default structure is automatically dropped (such as `memory/` + `projects/`); ② The file page adds "New Folder" (with rename/move).
 
-### D3 · 无法上传音频 / 视频 ⇒ 多模态「专家团」作用受限（历史遗留 · 非二期引入）· 2026-10-03
+### D3 · Unable to upload audio/video ⇒ The role of the multi-modal "expert group" is limited (historical legacy · not introduced in the second phase) · 2026-10-03
 
-- **发现**：2026-10-03，用户实测（**历史遗留问题**，非本次引入）
-- **现象**：RikkaHub **输入侧没有音频 / 视频上传入口** ⇒ 设备里的音视频文件无法直接进对话、也无法直接喂给子智能体。
-- **后果（专家团受限）**：装配的**音视频理解子智能体（Qwen-全模态）实际够不着料** —— 只能走旁路，多模态专家能力等于被架空。
-- **现有绕行（备忘）**：① `sh omni.sh <文件> ["提示词"] [audio|video]` → 生成 `<文件名>_转写.txt`（统一目录 `/sdcard/Agent-Work/`）；② 派发子智能体时把**设备内路径**写进 task，由子智能体自取。
-- **性质**：**历史遗留**（M07 记忆已载「多模态无音视频入口」），属**客户端能力缺失**，**非二期纯化引入**。
-- **候选**：① 输入侧补音频 / 视频附件入口（含格式 / 大小与转码）；② 至少支持「文件路径引用」作为一等附件类型。
-- **→ ✅ 已收口（2026-10-04，P2-27 / PR #48 / squash `100f226e`）**：三段齐 —— **入口**（`Modality` 扩 `AUDIO`/`VIDEO`，模型编辑器出现开关，picker 按当前模型声明的模态显示；**Google 保持无条件**以免回归）＋ **传输**（OpenAI 兼容通道出 DashScope 的 `input_audio` / `video_url` 块，模型不声明该模态时给占位文本而非静默丢弃；旧代码是 `else -> {}`）＋ **子智能体**（`subagent_dispatch` 的 `attach_media=true` 把父对话**最新一条 user 消息**的音视频带进子会话首条消息）。刻意不做：图片仍不进子智能体；OpenAI Responses API / Claude 未动；注册表默认模态仍只 TEXT/IMAGE（模态由编辑器手工勾选）。体积上限 100MB 视频 / 20MB 音频＝工程经验值，非服务端公布限制。
+- **Discovery**: 2026-10-03, user actual measurement (**Historical issues**, not introduced this time)
+- 
+- **Consequences (limited expert team)**: The assembled **audio and video understanding sub-agent (Qwen-full mode) actually cannot reach the material** - it can only take a bypass, and the multi-modal expert ability is equal to being ignored.
+- 
+- **Characteristics**: **Historical legacy** (M07 memory has been loaded with "Multi-modal no audio and video entrance"), which is a **client lack of capability** and **not introduced in the second phase of purification**.
+- **Candidates**: ① Input side-fill audio/video attachment entry (including format/size and transcoding); ② At least support "file path reference" as a first-class attachment type.
+- **→ ✅ Closed (2026-10-04, P2-27 / PR #48 / squash `100f226e`) **: three stages together - **Entrance** (`Modality` expands `AUDIO`/`VIDEO`, a switch appears in the model editor, and the picker is displayed in the mode declared by the current model; **Google remains unconditional** to avoid regression) + **Transmission** (OpenAI compatible channel exit DashScope's `input_audio` / `video_url` blocks, when the model does not declare the modal, placeholder text is given instead of silently discarding; the old code is `else -> {}`) + **Sub-agent** (`subagent_dispatch`'s `attach_media=true` brings the audio and video of the parent conversation's latest user message into the first message of the child conversation). Deliberately not doing it: pictures still do not enter the sub-agent; OpenAI Responses API / Claude has not been touched; the default mode of the registry is still only TEXT/IMAGE (the mode is manually selected by the editor). The upper limit of volume is 100MB video / 20MB audio = engineering experience value, not limited by the server.
 
-### D4 · 二期四个能力开关：无中文 + 配置位置突兀（i18n / 信息架构，待优化）· 2026-10-03
+### D4 · Four capability switches in the second phase: no Chinese + abrupt configuration position (i18n / information architecture, to be optimized) · 2026-10-03
 
-- **发现**：2026-10-03 20:09，装机 debug 包，助手**「基础设定」**页（截图 `qa-evidence/be8f438e-….jpg`）
-- **现象**：
-  1. **无中文**：四个开关 —— `Model-initiated context compaction` / `Progressive MCP tool catalog` / `Sub-agent context references` / `Freeze sub-agent tool surface` —— **只有英文标题 + 英文长描述**，未见中文（zh / zh-rTW）。
-  2. **配置位置突兀**：这些是**协议 / 能力级开关**（模型自压缩工具、MCP 工具渐进披露、子智能体上下文引用、子智能体工具面冻结），却塞进助手**「基础设定」**，与常规助手设置混排，分组 / 层级不清。
-- **性质**：**体验 / 信息架构 + i18n 覆盖**问题（后续优化项，非阻塞；*是否刻意只写英文待核*）。
-- **候选**：① 补齐三语 strings；② 归入「高级 / 实验功能」分组（或独立页），带风险提示与「off by default」标注。
-- **→ ✅ 已全收口（2026-10-04）**：**候选 ①** 由 **P2-20**（PR #41 / `44a5db0b`）补齐 zh + zh-rTW 共 8 条；**候选 ②** 由 **P2-28**（PR #49 / `664bba35`）完成 —— 四个协议级开关（模型自压缩 / 渐进 MCP 工具目录 / 子智能体上下文引用 / 冻结子智能体工具面）**逐字移入独立卡**，卡首标题「**高级 / 实验功能**」+ 副标题「协议级 / 实验性开关，默认全部关闭…」（含**风险提示 + off-by-default 标注**），位置＝紧跟大卡之后。用户拍板**形态 A＝页内拆独立卡**（非独立 tab）。开关本体零改动。
+- **Discovered**: 2026-10-03 20:09, installed debug package, assistant **"Basic Settings"** page (screenshot `qa-evidence/be8f438e-….jpg`)
+- **Phenomenon**:
+  1. **No Chinese**: Four switches - `Model-initiated context compaction` / `Progressive MCP tool catalog` / `Sub-agent context references` / `Freeze sub-agent tool surface` - **Only English title + English long description**, no Chinese (zh / zh-rTW).
+  2. **Obvious configuration location**: These are **protocol/capability level switches** (model self-compression tool, MCP tool progressive disclosure, sub-agent context reference, sub-agent tool surface freezing), but they are stuffed into the assistant **"Basic Settings"**, mixed with the regular assistant settings, and the grouping/level is unclear.
+- **Nature**: **Experience/Information Architecture + i18n coverage** issues (subsequent optimization items, non-blocking; *Whether it is deliberately written in English only remains to be reviewed*).
+- **Candidates**: ① Complete trilingual strings; ② Classify into the "Advanced/Experimental Functions" group (or independent page), with risk warning and "off by default" annotations.
+- **→ ✅ All closed (2026-10-04)**: **candidate ①** completed by **P2-20** (PR #41 / `44a5db0b`) zh + zh-rTW 8 items in total; **candidate ②** completed by **P2-28** (PR #49 / `664bba35`) - four protocol-level switches (model self-compression / progressive MCP tool directory / Sub-agent context reference / Freeze sub-agent tool surface) **Moved into an independent card verbatim**, the first title of the card is "**Advanced/Experimental Features**" + subtitle "Protocol-level/Experimental switch, all off by default..." (including **Risk Warning + off-by-default annotation**), position = immediately after the big card. User decision ** form A = separate tabs within the page (non-independent tabs). No changes to the switch body.
 
-### D5 · 「插件专家」被安全策略硬拒（安装类工具）⇒ 建议改「可安装 / 默认不启用 / UI 手动开」· 2026-10-03
+### D5 · "Plug-in Expert" was hard rejected by the security policy (installation tool) ⇒ It is recommended to change to "Installable / Not enabled by default / Manually open UI" · 2026-10-03
 
-- **发现**：2026-10-03 20:19，装机 debug 包，实测派发「插件专家」（截图 `qa-evidence/6d793c2c-….jpg`，对话 `Agent-全能 / deepseek-flash`）
-- **实测事实（子代理亲测）**：
-  1. **UI 工具可下放**：派发时把 UI 组放进 `tools` 白名单 → 子代理确拿到，`read_window_tree` 调用成功（前台 `excp.rikkahub.debug`，1440×3168）⇒ 文档里「device-UI 工具不能给 headless」的说法**比实际严格**。
-  2. **安装类工具硬拒**：`mcp_add` / `mcp_update` / `skill_install_from_text` / `skill_install_from_url` → `tool_not_authorized`（属**逐次审批类**）。⇒「插件专家」只能拿只读面（`mcp_list` / `mcp_get` / `mcp_list_tools` / `mcp_test`、`skill_get_content`、抓取、Termux），**最后点「安装」那一下必须留在主代理**。
-- **用户意见**：**防御过度**。建议改为 —— **安装动作可授权（不硬拒），但安装产物默认不启用，须用户在 UI 手动配置 / 启用**（"装 = 落盘 + 关着"，风险由用户显式点开承担）。
-- **对照现有口径**：P2-04 当时拍「被冻结类工具（设备 UI / 逐次确认 / `subagent_*`）一律拒」；本轮实测显示 **device-UI 类实际可下放且调用成功**（口径偏严），安装类则确被硬拒。
-- **性质**：**安全策略 / 产品口径待重审**（非 bug；与 §9.2 口径声明同类）——★ 与 D2/D3/D4 不同，**这条落在二期范围内**（P2-04 的冻结清单）。
-- **候选**：① 保留只读面 + 「安装」下沉为需 UI 确认的一步（子代理发起 → 用户在 UI 点确认）；② 新增「安装后默认 disabled」语义，子代理可装、启用权在用户。
-- **→ ✅ 已全收口（2026-10-03~04）**：**候选 ②** 由 **P2-22**（PR #43 / `9ff6821c`）落地 —— `HeadlessToolApprovalPolicy` 增 `INSTALL_TOOL_NAMES`（从 `NO_ALWAYS_ALLOW` 减去得 `PER_CALL_CONFIRM_TOOL_NAMES`），安装类**放行**；`mcp_add` 默认 `enabled=false`、`skill_install_*` 不再自动启用（「装＝落盘 + 关着」）。**残留**（`mcp_update` 省略 `enabled` 仍默认 `true`）由 **P2-29**（PR #50 / `695778a3`）收口：改用「**更新≠安装**」口径，省略时默认**保留服务器当前状态**（用户拍板 A），并修正 `mcp_add` 漏改的 *default true* 文档。
+- **Discovery**: 2026-10-03 20:19, installed the debug package, and distributed the "plug-in expert" in actual testing (screenshot `qa-evidence/6d793c2c-….jpg`, conversation `Agent-omnipotent / deepseek-flash`)
+- **Actual test facts (personal test by sub-agent)**:
+  1. **UI tools can be delegated**: Put the UI group into the `tools` whitelist when dispatching → The subagent is indeed obtained, `read_window_tree` is called successfully (front desk `excp.rikkalaw.debug`, 1440×3168) ⇒ The statement in the document that "device-UI tools cannot be given to headless" is **stricter than the actual**.
+  2. **Hard rejection of installation tools**: `mcp_add` / `mcp_update` / `skill_install_from_text` / `skill_install_from_url` → `tool_not_authorized` (belongs to the **sequential approval category**). ⇒"Plug-in Expert" can only take the read-only side (`mcp_list` / `mcp_get` / `mcp_list_tools` / `mcp_test`, `skill_get_content`, grab, Termux), **The last click of "Install" must be left on the main agent**.
+- **User Comments**: **Overly defensive**. It is recommended to change it to - **The installation action can be authorized (no hard rejection), but the installed product is not enabled by default, and the user must manually configure/enable it in the UI** ("Installation = Drop + Close", the risk is borne by the user explicitly clicking on it).
+- **Compared with the existing standards**: P2-04 at that time "all frozen tools (device UI/sequential confirmation/`subagent_*`) are rejected"; this round of actual testing shows that the **device-UI class can actually be decentralized and successfully called** (the standards are strict), and the installation category is indeed rejected.
+- **Nature**: **Security policy/product caliber to be reviewed** (not a bug; similar to the §9.2 caliber statement) -★ Unlike D2/D3/D4, **this falls within the scope of the second phase** (freeze list of P2-04).
+- **Candidates**: ① Keep the read-only side + "Installation" is reduced to a step that requires UI confirmation (subagent initiated → user confirms at UI point); ② Added "default disabled after installation" semantics, subagent can be installed and enabled by the user.
+- **→ ✅ All closed (2026-10-03~04)**: **candidate ②** implemented by **P2-22** (PR #43 / `9ff6821c`) - `HeadlessToolApprovalPolicy` added `INSTALL_TOOL_NAMES` (subtracted from `NO_ALWAYS_ALLOW` to get `PER_CALL_CONFIRM_TOOL_NAMES`), installation class **release**; `mcp_add` default `enabled=false`, `skill_install_*` are no longer automatically enabled ("install = drop + close"). **Residual** (`mcp_update` omits `enabled` and still defaults to `true`) closed by **P2-29** (PR #50 / `695778a3`): switch to the "**update≠install**" caliber. When omitted, the default is to **retain the current status of the server** (user decision A), and correct the *default true* document that `mcp_add` missed.
 
-### D6 · 子智能体统计**非实时**（运行中只显示已完成部分）+ 统计小字缺 tok/s · 2026-10-03
+### D6 · Sub-agent statistics **non-real-time** (only the completed part is displayed during operation) + statistics are missing tok/s · 2026-10-03
 
-- **发现**：2026-10-03 20:26，装机 debug 包，`[Sub-agent] Qwen3.8-Flash …` 会话（截图 `qa-evidence/95a174f0-….jpg`）
-- **现象**：
-  1. **运行中只显示部分**：子代理仍在跑（`The agent is working`）时，footer 只写 **「1 次调用」**（`4.7K → 133`、`3272ms`，单次量级），实际已发生多次往返。
-  2. **缺 tok/s**：统计小字有 tokens / hit-miss / 耗时，但**没有吞吐率（tok/s）**（本例 ≈ 41 tok/s 未展示）。
-- **用户复核（2026-10-03 20:3x）**：
-  - 现象 1 **不是漏计** —— **对话结束后统计补齐**，且**统计页「按模型」可见 Qwen 子 agent** ⇒ 账本覆盖正常；真问题是**没有实时统计**（运行中不刷新）。
-  - 现象 2 **确认存在**（统计页同样无 tok/s）。
-- **性质**：★ 均在**二期范围内**（P2-12a 记账时机 + P2-12b footer UI）——**非缺陷**，属「实时性 / 展示」体验优化。
-- **候选**：① 记账时机从「调用结束」提到「流式增量」以支持实时（成本高，牵动 F1 的流式口径）；② 至少在 footer 标注「统计中…（结束补齐）」；③ footer / 统计页补 `tok/s`（需定义分母口径：总时长 or 单次）。
-- **→ ✅ 候选 ③ 已收口（2026-10-04）**：**P2-19**（PR #40 / `bafddbe2`）补消息页 footer 的 tok/s，**P2-26**（PR #47 / `e45e383c`）补统计页**四个维度卡**的 tok/s —— 分母口径定为 `usage_records.latency_ms` 之和（账本一行＝一次模型往返，工具在往返之间执行 ⇒ 天然排除工具时间），且**只统计上报了延迟的行**（既不虚高也不稀释），无人上报则不显示（绝不编造 0）。候选 ①（实时统计）与 ② 未做，仍留体验池。
+- **Discovery**: 2026-10-03 20:26, installed debug package, `[Sub-agent] Qwen3.8-Flash …` session (screenshot `qa-evidence/95a174f0-….jpg`)
+- **Phenomenon**:
+  1. **Only part of it is displayed during running**: When the subagent is still running (`The agent is working`), the footer only writes **"1 call"** (`4.7K → 133`, `3272ms`, single magnitude), but multiple round-trips have actually occurred.
+  2. **Missing tok/s**: Statistics include tokens/hit-miss/time consuming in small print, but **no throughput rate (tok/s)** (this example ≈ 41 tok/s not shown).
+- **User review (2026-10-03 20:3x)**:
+  - Phenomenon 1 **It is not an omission** - **Statistics are completed after the conversation**, and **Qwen sub-agent is visible on the statistics page "by model"** ⇒ The ledger coverage is normal; the real problem is **no real-time statistics** (not refreshed during operation).
+  - Phenomenon 2 **Confirm existence** (the statistics page also has no tok/s).
+- **Characteristics**:★ All within the scope of the second phase** (P2-12a accounting timing + P2-12b footer UI) - **not a defect**, it is a "real-time/display" experience optimization.
+- **Candidates**: ① The accounting timing is changed from "call end" to "streaming increment" to support real-time (high cost, affecting the streaming caliber of F1); ② At least mark "Statistical... (end of completion)" in the footer; ③ Footer / statistics page supplement `tok/s` (need to define the denominator caliber: total duration or single time).
+- **→ ✅ Candidate ③ has been closed (2026-10-04)**: **P2-19** (PR #40 / `bafddbe2`) supplements the tok/s of the footer of the message page, **P2-26** (PR #47 / `e45e383c`) supplements the tok/s of the statistics page **Four Dimensions Card** - the denominator caliber is set to `usage_records.latency_ms` The sum (one row in the ledger = one model round trip, the tool is executed between round trips ⇒ tool time is naturally excluded), and **only the rows with reported delays are counted** (neither falsely high nor diluted), and if no one reports it, it will not be displayed (never fabricate 0). Candidates ① (real-time statistics) and ② have not been completed and remain in the experience pool.
 
-### D7 · 子智能体会话混在主聊天列表 ⇒ 建议单开列表 / 分组 · 2026-10-03
+### D7 · Sub-agent conversations are mixed in the main chat list ⇒ It is recommended to open separate lists/groups · 2026-10-03
 
-- **发现**：2026-10-03 20:32，装机 debug 包，聊天列表侧栏「今天」（截图 `qa-evidence/934df0f9-….jpg`）
-- **现象**：子代理会话（`[Sub-agent] Qwen3.8-Flash …`、`[Sub-agent] UI工具面可用性实测`）与主对话（`Qwen3.8flash定价查询`、`当前对话首轮输入token是多少？`、`在创建一个文件夹用于记忆冷存储`）**平铺在同一列表**，主 / 子不分 —— 派发产生的会话把主列表刷乱。
-- **用户建议**：**单开一个列表 / 文件夹（分组）**展示子代理对话记录。
-- **性质**：★ **二期范围内**（子代理会话由派发机制创建），属**信息架构 / 体验**优化（非缺陷）。
-- **候选**：① 列表按类型分组（主对话 / 子代理折叠区）；② 子代理会话**默认不进主列表**，只从**父会话**或 **P2-12d 编排树**点入；③ 子会话随父 run 生命周期（结束后归档 / 折叠）。
+- **Discovery**: 2026-10-03 20:32, installed debug package, chat list sidebar "Today" (screenshot `qa-evidence/934df0f9-….jpg`)
+- 
+- **User Suggestions**: **Open a separate list/folder (grouped)** to display sub-agent conversation records.
+- **Characteristics**:★ **Within the scope of the second phase** (sub-agent sessions are created by the dispatch mechanism), which is an **information architecture/experience** optimization (not a defect).
+- **Candidates**: ① The list is grouped by type (main conversation/subagent folding area); ② The subagent session **does not enter the main list by default** and can only be entered from the **parent session** or **P2-12d arrangement tree**; ③ The subsession follows the parent run life cycle (archive/collapse after completion).
 
-### D8 · 专家（子代理）配置页看不到已挂工具 ⇒ 只能问助手 · 2026-10-03
+### D8 · The expert (subagent) configuration page cannot see the installed tools ⇒ You can only ask the assistant · 2026-10-03
 
-- **发现**：2026-10-03，装机 debug 包；用户让助手调 `subagent_create` 建了专家，随后在**子代理配置页**找不到「挂了哪些工具」，只能回聊天里问助手。
-- **现象**：专家的**工具面在 UI 侧不可见**（既不能确认，也不能编辑）。
-- **用户疑问**：是「助手创建的专家」才这样，还是**所有专家**都这样？
-- **判据（两步即可定性）**：
-  1. **UI 手动建同款专家** → 看工具是否可见 ⇒ 区分「助手创建特有」vs「全都这样」；
-  2. **查库**：`sqlite3 agent_definitions.db "select id,name,tools from agent_definitions;"`（字段名以实际为准）——
-     - DB 里有工具、UI 不显示 ⇒ **UI 展示缺口**；
-     - DB 里为空 ⇒ **`subagent_create` 未落工具面**（配置丢失，真缺陷）。
-- **关联验收**：QA 清单 **A3（P2-05 工具调色板）** 正是这条的验收点（专家编辑器里调色板能列本地工具目录 + `source=LOCAL` 徽章）——若 A3 通过，则问题集中在「助手创建」这条路。
-- **性质**：★ 二期范围内（P2-05 / P2-06）；疑似**真缺陷（配置不可读）**，**待两步定位后定性**。
-- **候选**：① 专家编辑器完整回显工具面（含 `LOCAL` 徽章）；② `subagent_create` 落库时写入 tools；③ 专家列表页加「工具数」摘要。
+- **Discovery**: 2026-10-03, the debug package was installed; the user asked the assistant to call `subagent_create` to create an expert, and then could not find "Which tools are down" on the **sub-agent configuration page**, so he could only ask the assistant in the chat.
+- **Phenomena**: The expert's **tool surface is not visible** on the UI side (neither can be confirmed nor edited).
+- **User question**: Are "experts created by the assistant" like this, or are **all experts** like this?
+- **Criterion (two steps to determine)**:
+  1. **UI manual creation of the same style expert** → Check whether the tool is visible ⇒ Distinguish between "unique to assistant creation" vs "all like this";
+  2. **Check database**: `sqlite3 agent_definitions.db "select id,name,tools from agent_definitions;"` (field names are subject to actual conditions)——
+     - There are tools in the DB, but the UI is not displayed ⇒ **UI display gap**;
+     - The DB is empty ⇒ **`subagent_create` has not dropped into the tool surface** (configuration is lost, true defect).
+- **Associated Acceptance**: QA Checklist **A3 (P2-05 Tool Palette)** It is the acceptance point of this (the palette in the expert editor can list the local tool directory + `source=LOCAL` badge) - if A3 passes, the problem focuses on the "Assistant Creation" path.
+- **Characteristics**:★ Within the scope of the second phase (P2-05/P2-06); suspected to be a **real defect (configuration unreadable)**, **to be determined after two steps of positioning**.
+- **Candidates**: ① The expert editor fully displays the tool interface (including the `LOCAL` badge); ② `subagent_create` writes tools when it is dropped into the library; ③ Add the "number of tools" summary to the expert list page.
 
-### D9 · 专家配置页标「未开启」的工具**实际可被调用**（UI 与运行时不一致）· 2026-10-03
+### D9 · The tool with the "Not Open" label on the expert configuration page **can actually be called** (the UI is inconsistent with the runtime) · 2026-10-03
 
-- **发现**：2026-10-03，装机 debug 包；对象是**由助手创建**的 agent（专家）
-- **现象**：专家配置页 UI 把某些工具显示为**未开启**，但实际派发该专家时，**这些工具可以被调用** ⇒ **UI 呈现的权限面 < 实际权限面**。
-- **与 D8 同源**：助手创建的专家，其「工具面」在 **UI 侧与运行时脱节** —— D8＝**看不到**挂了什么；D9＝看到的**还不准**。
-- **机制假设（待核）**：`subagent_create` 未把工具面正确落库，或 UI 读的字段 ≠ 运行时解析的字段 ⇒ UI 读空 ⇒ 显示「未开启」；运行时**回退**（父工具面 / 全量本地工具）⇒ 实际可用。
-- **风险**：★ **安全含义** —— 用户按 UI 判断"这个专家只有只读工具"，实际可能拿着更多；与 **P2-04「子 agent 独立工具面」** 的设计意图相反。
-- **性质**：★ 二期范围内（P2-04 / P2-05 / P2-06）；**真缺陷候选（UI / 运行时不一致）+ 安全边界问题**。
-- **候选**：① **单一真相源**：UI 与运行时都从 profile 的 `tools` 解析；② `subagent_create` 落库时显式写全工具面（含"未开"标记）；③ 若运行时确存在回退，UI 必须如实展示**回退后的有效工具面**（并标来源）。
+- **Discovered**: 2026-10-03, installed debug package; the object is the agent (expert) created by the assistant
+- 
+- **Same origin as D8**: The expert created by the assistant, whose "tool surface" is disconnected from the runtime on the **UI side** - D8=**cannot see** what is hanging; D9=what is seen**is not accurate**.
+- **Mechanism hypothesis (to be verified)**: `subagent_create` The tool surface is not correctly logged into the library, or the fields read by the UI ≠ the fields parsed at runtime ⇒ The UI reads empty ⇒ "Not opened" is displayed; **Fallback** (parent tool surface/all local tools) at runtime ⇒ is actually available.
+- **Risk**:★ **Security Implication** - The user determines "this expert only has read-only tools" based on the UI, but may actually have more; contrary to the design intention of **P2-04 "Sub-agent independent tool surface"**.
+- **Nature**:★ Within the scope of the second phase (P2-04/P2-05/P2-06); **True defect candidates (UI/runtime inconsistency) + security boundary issues**.
+- **Candidates**: ① **Single source of truth**: Both the UI and runtime are parsed from `tools` of the profile; ② `subagent_create` explicitly writes the full tool surface (including the "unopened" mark) when dropping the library; ③ If there is a rollback at runtime, the UI must truthfully display the **effective tool surface** after the rollback** (and mark the source).
 
-### D10 · 用量账本**呈现信息有限** ⇒ 建议图表化 + 日期选择（与上方统计一并优化）· 2026-10-03
+### D10 · Usage ledger **Limited information presented** ⇒ Recommended graphing + date selection (optimized together with the statistics above) · 2026-10-03
 
-- **发现**：2026-10-03 20:48，装机 debug 包，统计页（截图 `qa-evidence/c54bd7c9-….jpg`）
-- **现象**：账本只有「按日期」**1 行**（仅今天）+ 四个维度的文字行与占比条；**无时间范围选择**、**无可视化图表**，信息获取受限。
-- **用户建议**：与**上方统计一并优化**（与 D1 同源）；改用**柱状图 / 其他图表**；**加日期选择**。
-- **性质**：★ 二期范围内（P2-12c 的 UI），**体验 / 可视化优化**（非缺陷）。
-- **候选**：① 日期区间选择（最近 90 天 / 7 天 / 自定义）；② 按日期维度改**柱状图**（tokens 或次数）；③ 维度卡「图表 ↔ 明细」切换；④ 与 D1 一并对齐口径（同一真相源）。
-- **★ 顺带（正面验证）**：本轮截图数据完整 —— 按用途含**子智能体 8 次 222.0K**、`建议` 5 次 3.3K、`标题` 1 次 414，按模型 `deepseek-flash` 42 次 1.25M / `qwen3.8-flash` 6 次 208.3K —— 印证 **P2-12a 覆盖子代理 + P2-12c 口径③（全用途列出，含 TITLE / SUGGESTION）均生效**。
+- **Discovery**: 2026-10-03 20:48, installed debug package, statistics page (screenshot `qa-evidence/c54bd7c9-….jpg`)
+- **Phenomenon**: The ledger only has **1 row** "by date" (today only) + text lines and proportion bars in four dimensions; **no time range selection**, **no visual charts**, and information acquisition is limited.
+- **User suggestions**: Optimize together with the **statistics above** (same origin as D1); use **bar charts/other charts** instead; **add date selection**.
+- **Characteristics**:★ Within the scope of the second phase (UI of P2-12c), **experience/visualization optimization** (not a bug).
+- **Candidates**: ① Date range selection (last 90 days / 7 days / custom); ② Change **histogram** (tokens or times) by date dimension; ③ Dimension card "Chart ↔ Details" switching; ④ Align caliber with D1 (same source of truth).
+- **★ By the way (positive verification)**: The screenshot data of this round is complete - including ** sub-agent 8 times 222.0K** by use, `suggestion` 5 times 3.3K, `title` 1 time 414, by model `deepseek-flash` 42 times 1.25M / `qwen3.8-flash` 6 times 208.3K - confirmed **P2-12a Coverage sub-agent + P2-12c caliber ③ (all purpose listed, including TITLE / SUGGESTION) are effective**.
 
-### D11 · 编排树节点「无账本记录」/ token 0 —— 子 run 归因缺失（疑似 P2-12d 未生效）· 2026-10-03
+### D11 · Arrangement tree node "no ledger record" / token 0 - sub-run attribution is missing (suspected that P2-12d is not effective) · 2026-10-03
 
-- **发现**：2026-10-03 20:48 / 20:52 两张统计页截图（`qa-evidence/c54bd7c9-….jpg`、`qa-evidence/36230807-….jpg`）
-- **现象**：编排树两个子 run 节点（`Qwen3.8-Flash 定价查询`、`UI工具面可用性实测`）均 `succeeded`，却显示 **「无账本记录」、token 0**（父行「1 次运行 0」）。**同时**同页「按用途 → 子智能体 **8 次 222.0K**」「按模型 → `qwen3.8-flash` **6 次 208.3K**」证实**账本确有子代理调用**。
-- **用户确认**：2026-10-03 20:52 —— 「**确实进入统计，无账本记录**」。
-- **定性（疑似）**：**run 归因缺失** —— `usage_records.run_id` / `parent_run_id` 未写入（P2-12d 的 `UsageRunContexts` 未生效），或编排树读取的 run 键与账本不匹配。
-- **★ 验证结论（2026-10-03 只读取证：`shizuku` → `run-as excp.rikkahub.debug` → `sqlite3`，未改任何数据）**：
-  - 账本 `usage_ledger.db.usage_records`：**48 行**，其中 **8 行带 `run_id` / `parent_run_id`**（= 「按用途 → 子智能体 8 次」）⇒ **归因确实写入了，P2-12d 生效**（原"未写入"猜测**撤回**）。
-  - 但**两处用了不同字段**：
-    | | 使用的键 |
+- **Discovered**: 2026-10-03 20:48 / 20:52 Two statistics page screenshots (`qa-evidence/c54bd7c9-….jpg`, `qa-evidence/36230807-….jpg`)
+- 
+- **User confirmation**: 2026-10-03 20:52 —— "**Confirmed to enter statistics, no ledger record**".
+- **Qualitative (suspected)**: **run attribution is missing** - `usage_records.run_id` / `parent_run_id` are not written (`UsageRunContexts` of P2-12d is not effective), or the run key read by the orchestration tree does not match the ledger.
+- **★ Verification conclusion (2026-10-03 only read the certificate: `shizuku` → `run-as excp.rikkalaw.debug` → `sqlite3`, no data was changed)**:
+  - Ledger `usage_ledger.db.usage_records`: **48 lines**, of which **8 lines contain `run_id` / `parent_run_id`** (= "According to purpose → sub-agent 8 times") ⇒ **Attribution is indeed written, P2-12d takes effect** (the original "not written" guess **withdrawn**).
+  - But **different fields are used in the two places**:
+    | | keys used |
     |---|---|
-    | **写**账本（`UsageRunContexts.kt` 注释明示） | **`AgentRun.domainId`** —— 实测账本 `run_id` = `agent_runs.domain_id` ✓ |
-    | **读**编排树（`OrchestrationTree.kt:120/137`） | **`usageByRun[run.id]`** / `toNode(runId = run.id)` |
-  - 数据实证（一一对应）：
-    - `agent_runs`：`id=e33a5228…`、`domain_id=dab30ac5…`、`parent_run_id=83512bc5…`
-    - 账本：`run_id=dab30ac5…`、`parent_run_id=83512bc5…`、`conversation_id=afc2ed86…`（`[Sub-agent] Qwen3.8-Flash`）
-    - 另一对：`id=4db06aa1…` / `domain_id=bcb5d7a3…` / `parent=c40ad17b…`
-    - `83512bc5…`、`c40ad17b…` **均在 `ConversationEntity`** ⇒ **`parent_run_id` = 父会话 id，符合设计** ✓
-  - ⇒ **确诊：`OrchestrationTree.build` 的 join 键取错** —— `usageByRun` 的 key 是 `domainId`，却用 `run.id` 查 ⇒ 恒 `null` ⇒ `callCount=0 / tokens=0` ⇒ UI「无账本记录」。**1 行级修复**：`usageByRun[run.domainId]`（`OrchestrationNode.runId` 是否统一为 `domainId` 另议）。
-- **影响（修正后）**：① **A9 确诊未过**（join 键错）；② ~~预算闸失效~~ **撤回** —— 账本 `parent_run_id` 实测**有值且 = 父会话 id**，`tokensForParentRun()` 「恒 0」的前提不成立 ⇒ **A10 是否通过待实测**（若它也踩 id/domainId 混用再记）。
-- **性质**：★ 二期范围内（P2-12d），**确诊真缺陷（join 键不一致）**，影响面主要在统计 / 编排树展示（预算闸待观察）。
-- **候选**：① 修 `OrchestrationTree.build` 的 join 键（推荐）；② 或统一语义到 `run.id`（要动 `UsageRunContexts` 调用方，会触 P2-11/12d 契约，风险大）；③ 修好后**重跑 A9**。
+    | **Write** ledger (`UsageRunContexts.kt` notes clearly) | **`AgentRun.domainId`** —— Actual measurement ledger `run_id` = `agent_runs.domain_id` ✓ |
+    | **Read** Arrangement tree (`OrchestrationTree.kt:120/137`) | **`usageByRun[run.id]`** / `toNode(runId = run.id)` |
+  - Data evidence (one-to-one correspondence):
+    - `agent_runs`: `id=e33a5228…`, `domain_id=dab30ac5…`, `parent_run_id=83512bc5…`
+    - Ledger: `run_id=dab30ac5…`, `parent_run_id=83512bc5…`, `conversation_id=afc2ed86…` (`[Sub-agent] Qwen3.8-Flash`)
+    - Another pair: `id=4db06aa1…` / `domain_id=bcb5d7a3…` / `parent=c40ad17b…`
+    - `83512bc5…`, `c40ad17b…` **are all in `ConversationEntity`** ⇒ **`parent_run_id` = parent session id, consistent with design** ✓
+  - ⇒ **Diagnosis: The join key of `OrchestrationTree.build` is wrong** - the key of `usageByRun` is `domainId`, but it is checked with `run.id` ⇒ Constant `null` ⇒ `callCount=0 / tokens=0` ⇒ UI "No ledger record". **1 Row-level repair**: `usageByRun[run.domainId]` (Whether `OrchestrationNode.runId` should be unified into `domainId` is another matter to be discussed).
+- **Impact (after correction)**: ① **A9 has not been confirmed** (join key error); ② ~~Budget gate failed~~ **Withdraw** - The actual measurement of the ledger `parent_run_id` has a value and = parent session id**, `tokensForParentRun()` The premise of "constant 0" is not established ⇒ Whether **A10 passes the actual test** (if it also checks id/domainId Mix and remember).
+- **Characteristics**:★ Within the scope of the second phase (P2-12d), **true defects are diagnosed (join keys are inconsistent)**, and the impact area is mainly displayed in the statistics/arrangement tree (the budget gate remains to be seen).
+- **Candidates**: ① Repair the join key of `OrchestrationTree.build` (recommended); ② Or unify the semantics to `run.id` (if you want to touch the `UsageRunContexts` caller, the P2-11/12d contract will be triggered, which is risky); ③ After repairing, **rerun A9**.
 
-### D12 · 提供商列表：**已启用者未置顶**（纯体验）· 2026-10-03
+### D12 · Provider list: **Enabled ones are not pinned** (Pure experience) · 2026-10-03
 
-- **发现**：2026-10-03 21:01，装机 debug 包，设置 →「提供商」列表（截图 `qa-evidence/bd6a100b-….jpg`）
-- **现象**：已启用的 **DeepSeek**（2 个模型）、**月之暗面**（0 个模型）夹在一堆**禁用**项（Google 账号登录 / Gemini / AiHubMix / APIMart / 硅基流动 / OpenRouter）中间偏下，**启用状态不参与排序**。
-- **用户建议**：**启用的服务商置顶**。
-- **性质**：纯体验（**客户端原有功能，非二期引入**）。
-- **候选**：① 启用者置顶（可再按「已启用 / 未启用」分组）；② 提供排序开关（按状态 / 名称 / 手动拖拽）。
+- **Discovery**: 2026-10-03 21:01, install debug package, Settings → "Provider" list (screenshot `qa-evidence/bd6a100b-….jpg`)
+- 
+- **User Suggestions**: **Activated service providers are pinned to the top**.
+- **Nature**: Pure experience (**Original functions of the client, not introduced in the second phase**).
+- **Candidates**: ① Put the enabler on top (can be grouped by "Enabled/Not Enabled"); ② Provide a sorting switch (by status/name/manual drag and drop).
 
-### D13 · 迁移 / 备份功能简陋：**记忆、工作区、助手设置、子 agent 都搬不走**（客户端能力缺失）· 2026-10-03
+### D13 · The migration/backup function is rudimentary: **memory, workspace, assistant settings, and sub-agents cannot be moved** (client capabilities are missing) · 2026-10-03
 
-- **发现**：2026-10-03，装机 debug 包；用户实测
-- **现象**：现有备份 / 迁移功能**覆盖不全** —— 无法备份或迁移：
-  - **记忆**（memory / 冷储存）
-  - **工作区**（workspace 文件，含 rootfs）
-  - **助手设置**（assistants）
-  - **子 agent**（专家库 `agent_definitions.db`）
-  - （以及提供商 / MCP / skills 等配置）
-- **实证（本次装机就是手工搬的）**：QA 前置的换包流程全靠手抄 —— `prev-data/{databases/*, shared_prefs/*, files/datastore/*}` + `prev-files.tar`（**819 MB**，含 debug 版 workspace + rootfs），靠 `cp` + `pm uninstall` + 手工回填。**没有一键导出的路径**。
-- **影响**：换机 / 重装 / 迁移时长期资产（记忆库、工作区、专家库）**要么丢、要么只能手工搬**；跨设备（如荣耀 Magic5）迁移几乎不可行。
-- **性质**：**客户端能力缺失（非二期引入）**；与 **D2（工作区无默认记忆目录）** 同族。
-- **候选**：① 一键导出 / 导入（DB + 工作区目录 + rootfs，可分卷）；② 分项导出（记忆 / 工作区 / 助手 / 专家 / 提供商 / MCP / skills）；③ 云端同步（配合 §9.2 的账本 90 天窗）。
+- **Discovery**: 2026-10-03, installed debug package; user actual test
+- **Phenomena**: The existing backup/migration function is **incomplete** - unable to back up or migrate:
+  - **Memory** (memory/cold storage)
+  - **Workspace** (workspace file, including rootfs)
+  - **Assistants Settings** (assistants)
+  - **Sub agent** (expert database `agent_definitions.db`)
+  - (and configurations like provider/MCP/skills)
+- **Empirical evidence (this installation was done manually)**: The package replacement process in front of QA is all done by hand - `prev-data/{databases/*, shared_prefs/*, files/datastore/*}` + `prev-files.tar` (**819 MB**, including debug version workspace + rootfs), relying on `cp` + `pm uninstall` + manual backfilling. **There is no one-click export path**.
+- **Impact**: When changing/reinstalling/migrating, long-term assets (memory library, workspace, expert library) are either lost or can only be moved manually**; cross-device (such as Honor Magic5) migration is almost impossible.
+- **Characteristics**: **Client capability is missing (not introduced in the second phase)**; the same family as **D2 (no default memory directory in the workspace)**.
+- **Candidates**: ① One-click export/import (DB + workspace directory + rootfs, can be divided into volumes); ② Itemized export (memory/workspace/assistant/expert/provider/MCP/skills); ③ Cloud synchronization (cooperating with the ledger 90 skylight in §9.2).

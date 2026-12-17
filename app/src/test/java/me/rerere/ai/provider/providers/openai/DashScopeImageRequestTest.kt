@@ -159,7 +159,7 @@ class DashScopeImageRequestTest {
         // The exact wording Alibaba returns when the model is not valid for the endpoint.
         assertTrue(
             isDashScopeEndpointModelMismatch(
-                """{"code":"InvalidParameter","message":"url error, please check url！"}"""
+                """{"code":"InvalidParameter","message":"url error, please check url!"}"""
             )
         )
         // Any other failure is not retryable this way.

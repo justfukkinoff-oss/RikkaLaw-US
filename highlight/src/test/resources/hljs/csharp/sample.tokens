@@ -4,7 +4,7 @@ keyword	using
 	 System.Collections.Generic;\n\n
 keyword	namespace
 	 
-title	RikkaHub.Domain
+title	RikkaLaw.Domain
 	;\n\n
 doctag	///
 comment	 

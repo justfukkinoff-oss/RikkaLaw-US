@@ -254,46 +254,46 @@ resolved that by auto-approving *everything* — bypassing the never-auto-allow 
 
 ---
 
-## 中文说明
+## Chinese description
 
-### 概览
+### Overview
 
-本 fork 完整保留上游能力，在其上叠加七件事，**全部默认关**、关闭时默认路径不变：
+This fork completely retains the upstream capabilities, and superimposes seven things on it. **All are turned off by default**, and the default path remains unchanged when closed:
 
-| # | 新增 | 一句话 |
+| # | New | a word |
 |---|---|---|
-| 1 | **用量账本与预算** | 每次模型调用按用途与成本记账；编排可设上限 |
-| 2 | **按需工具暴露** | 可搜索的工具目录；只注入模型真正打开的 schema |
-| 3 | **长任务存活** | 工具结果预算、模型主动压缩、执行级重试、保活 |
-| 4 | **专家库** | 可复用子 agent，各有模型/工具/命名空间/记忆 |
-| 5 | **冷记忆** | Markdown 知识库，按需读取而非常驻上下文 |
-| 6 | **工作流数据流与密钥** | 动作间传值 + 加密密钥库 |
-| 7 | **无头安全修复** | 堵住后台运行"全自动批准"的路径 |
+| 1 | **Usage Ledger and Budget** | Each model call is billed according to usage and cost; an upper limit can be set for orchestration |
+| 2 | **On-Demand Tools Exposed** | Searchable tools catalog; only inject the schema that the model actually opens |
+| 3 | **Long Mission Survival** | Tool result budget, model active compression, execution-level retry, keep-alive |
+| 4 | **Expert Library** | Reusable sub-agents, each with its own model/tool/namespace/memory |
+| 5 | **cold memory** | Markdown knowledge base, read on demand instead of resident context |
+| 6 | **Workflow Data Flow and Key** | Passing values ​​between actions + encryption keystore |
+| 7 | **Headless Security Fix** | Block the path for "automatic approval" running in the background |
 
-### 1 · 用量账本与预算
+### 1· Usage ledger and budget
 
-独立 `usage_ledger.db`（只存元数据，**不存消息内容**）· 12 类用途归因 · **未报告字段记 `null` 而非 0** · 成本**写入时冻结**（`priceVersionId` + `costMicro`，可按当前价重算）· 按模型价目表（含**峰谷**）· 统计页按 **日/用途/模型/助手** 分组（近 90 天）+ **tok/s** · **编排树**（父→子，最近 50 次）· 编排 token 上限**派发前**检查、超限回**结构化信封**。工具：`usage_export` / `usage_get_prices` / `usage_set_prices`。
+Independent `usage_ledger.db` (only saves metadata, **does not save message content**) · 12 types of usage attribution · **Unreported fields are marked as `null` instead of 0** · Cost **frozen on writing** (`priceVersionId` + `costMicro`, can be recalculated according to the current price) · Price list by model (including **peak and valley**) · Statistics page is grouped by **Day/Use/Model/Assistant** (nearly 90 days) + **tok/s** · **Arrangement tree** (parent → child, last 50 times) · Upper limit of orchestration token **Check before distribution, over limit return **Structured envelope**. Tools: `usage_export` / `usage_get_prices` / `usage_set_prices`.
 
-### 2 · 按需工具暴露
+### 2 · On-demand tool exposure
 
-**工具调色板**（Settings → Sub-agent profiles → Tool palette，可搜索；**56 组 / 约 180 个工具**）· **逐工具开关**（`Assistant.disabledLocalTools`）· 渐进暴露（`tool_search` / `tool_open`，默认关）· 工具面装配 **6 → 1 个单点**。
+**Tool palette** (Settings → Sub-agent profiles → Tool palette, searchable; **56 groups / ~180 tools**) · **Per-tool switch** (`Assistant.disabledLocalTools`) · Progressive exposure (`tool_search` / `tool_open`, default off) · Tool face assembly **6 → 1 single point**.
 
-### 3 · 长任务存活
+### 3· Long task survival
 
-工具结果预算（超长结果留**头+尾**，全文落 `/tool_outputs/` 按需回读；默认 32 KB 溢出闸）· **模型主动压缩**（`compact_context`，默认关）· **工具执行级重试**（幂等白名单）· 编排期 **FGS 保活**。
+Tool result budget (leave **head + tail** for very long results, full text is read back on demand in `/tool_outputs/`; default 32 KB overflow gate) · **Model active compression** (`compact_context`, default off) · **Tool execution level retry** (idempotent whitelist) · Orchestration period **FGS keep-alive**.
 
-### 4 · 子 agent 与专家库
+### 4 · Sub-agent and expert database
 
-**上下文交接**（可带最近若干轮或音视频；纯文本，子 agent 仍读不到父会话）· **专家库**（`AgentDefinition`，Room 持久化；每位专家有自己的 system prompt、模型、工具面、MCP、skills，及**独立命名空间** `agents/<namespace>/`——含私有冷记忆目录）· **工具面冻结**（子 agent 只见无头安全子集）· **三种执行强度**（全能 / 混合 / 一父多子，正交旋钮）· **音视频输入**（`attach_media`）。工具：`subagent_dispatch/get/list/cancel/tool/create/update/delete`。
+**Context handover** (can bring the most recent rounds or audio and video; plain text, child agents still cannot read the parent session) · **Expert library** (`AgentDefinition`, Room persistence; each expert has his own system prompt, model, tool surface, MCP, skills, and **independent namespace** `agents/<namespace>/` - including private cold memory directory) · **Tool surface freezing** (child agents only see the headless safe subset) · **Three execution strengths** (all-round/mixed/one-parent-multiple-son, orthogonal knobs) · **Audio and video input** (`attach_media`). Tool: `subagent_dispatch/get/list/cancel/tool/create/update/delete`.
 
-### 5 · 冷记忆
+### 5 · Cold memory
 
-`memory_index` / `memory_read` / `memory_write` 操作工作区里的 Markdown 目录；按需读取，知识库再大也不占常驻上下文。默认关。入口：Assistant → Memory → Cold memory（需先绑工作区）。
+`memory_index` / `memory_read` / `memory_write` operate the Markdown directory in the workspace; read on demand, no matter how large the knowledge base is, it does not occupy the resident context. Default is off. Entrance: Assistant → Memory → Cold memory (you need to bind the workspace first).
 
-### 6 · 工作流
+### 6 · Workflow
 
-动作间数据流 `{{actions[0].text}}`、`{{actions[0].json.a.b[2].c}}` · 密钥库（AES/GCM + Keystore，`{{secret:NAME}}`，**仅允许**出现在 `web_fetch` 的 header，模型永远读不到值）· `web_fetch` 动词扩到 **6 个** · 全部藏在**每工作流**的 `useActionTemplates` 开关后，默认关。
+Data flow between actions `{{actions[0].text}}`, `{{actions[0].json.a.b[2].c}}` · Keystore (AES/GCM + Keystore, `{{secret:NAME}}`, **only allowed** to appear in the header of `web_fetch`, the model can never read the value) · `web_fetch` verbs are expanded to **6** · All hidden behind the `useActionTemplates` switch of **per workflow**, off by default.
 
-### 7 · 无头安全修复
+### 7 · Headless security fixes
 
-无头运行**尊重** never-auto-allow 底线 · **隐私/代发类工具**不再被自动放行 · 修掉「把整个 `web_` 前缀当幂等、导致 `web_fetch` 写请求被当 GET 重试」的 bug。
+Headless running **respect** never-auto-allow Bottom line · **Privacy/Delegate tools** are no longer automatically allowed · Fixed the bug that "treats the entire `web_` prefix as idempotent, causing `web_fetch` write requests to be retried as GET".

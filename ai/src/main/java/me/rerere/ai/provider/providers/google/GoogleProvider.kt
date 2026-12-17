@@ -75,6 +75,8 @@ import me.rerere.ai.util.stringSafe
 import me.rerere.ai.util.toHeaders
 import me.rerere.common.android.Logging
 import me.rerere.common.http.await
+import me.rerere.common.http.jsonArrayOrNull
+import me.rerere.common.http.jsonObjectOrNull
 import me.rerere.common.http.jsonPrimitiveOrNull
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -173,19 +175,26 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                 val models = bodyObject["models"]?.jsonArray ?: return@withContext emptyList()
 
                 models.mapNotNull {
-                    val modelObject = it.jsonObject
+                    val modelObject = it.jsonObjectOrNull ?: return@mapNotNull null
 
-                    // 忽略非chat/embedding模型
+                    // Ignore non-chat/embedding models. No `!!` on wire data: one entry that lacks a
+                    // field (Vertex-shaped listings, partner models, a future API change)
+                    // must not NPE the whole model-list refresh - skip that entry instead.
                     val supportedGenerationMethods =
-                        modelObject["supportedGenerationMethods"]!!.jsonArray
-                            .map { method -> method.jsonPrimitive.content }
+                        modelObject["supportedGenerationMethods"]?.jsonArrayOrNull
+                            ?.mapNotNull { method -> method.jsonPrimitiveOrNull?.contentOrNull }
+                            ?: return@mapNotNull null
                     if ("generateContent" !in supportedGenerationMethods && "embedContent" !in supportedGenerationMethods) {
                         return@mapNotNull null
                     }
 
+                    val modelId = modelObject["name"]?.jsonPrimitiveOrNull?.contentOrNull
+                        ?.substringAfter("/")?.takeIf { name -> name.isNotBlank() }
+                        ?: return@mapNotNull null
                     Model(
-                        modelId = modelObject["name"]!!.jsonPrimitive.content.substringAfter("/"),
-                        displayName = modelObject["displayName"]!!.jsonPrimitive.content,
+                        modelId = modelId,
+                        displayName = modelObject["displayName"]?.jsonPrimitiveOrNull?.contentOrNull
+                            ?: modelId,
                         type = if ("generateContent" in supportedGenerationMethods) ModelType.CHAT else ModelType.EMBEDDING,
                         // `inputTokenLimit` is the window the API advertises for this model; without
                         // it the percent-based context features (reminder, auto compaction) have
@@ -355,7 +364,7 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
             }
 
             override fun onClosed(eventSource: EventSource) {
-                println("[onClosed] 连接已关闭")
+                println("[onClosed] The connection has been closed")
                 sendChunks(decoder.onClosed())
                 close()
             }
@@ -365,10 +374,10 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                 .newEventSource(request, listener)
 
         awaitClose {
-            println("[awaitClose] 关闭eventSource")
+            println("[awaitClose] close eventSource")
             eventSource.cancel()
         }
-        // trySend 在缓冲满时会静默丢弃 delta，导致回复中间缺字 (#1295)，因此缓冲必须无界
+        // trySend will silently discard delta when the buffer is full, resulting in missing words in the middle of the reply (#1295), so the buffer must be unbounded
     }.buffer(Channel.UNLIMITED).flowOn(Dispatchers.IO)
 
     /**
@@ -452,7 +461,7 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                         params.model.modelId.contains(Regex("2\\.5.*pro", RegexOption.IGNORE_CASE))
 
                     when (params.reasoningLevel) {
-                        ReasoningLevel.AUTO -> {} // 自动模式，不设置参数
+                        ReasoningLevel.AUTO -> {} // Automatic mode, no parameters are set
 
                         ReasoningLevel.OFF -> {
                             if (ModelRegistry.GEMINI_3_SERIES.match(modelId = params.model.modelId)) {
@@ -556,7 +565,7 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
             MessageRole.USER -> "user"
             MessageRole.SYSTEM -> "system"
             MessageRole.ASSISTANT -> "model"
-            MessageRole.TOOL -> "user" // google api中, tool结果是用户role发送的
+            MessageRole.TOOL -> "user" // In Google API, tool results are sent by user role
         }
     }
 
@@ -703,7 +712,7 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                 require(mime.startsWith("image/")) {
                     "Only image mime type is supported"
                 }
-                // 如果是思考过程中的草稿图，直接忽略
+                // If it is a rough drawing during the thinking process, just ignore it.
                 if (thought) {
                     return UIMessagePart.Reasoning(
                         reasoning = "[Draft Image]\n",
@@ -771,7 +780,7 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                 }
 
                 is PartGroup.Tools -> {
-                    // 添加 functionCall 到 parts 缓冲
+                    // Add functionCall to parts buffer
                     group.tools.forEach { tool ->
                         val effective = if (
                             tool.metadataAs<GoogleThoughtMetadata>()?.thoughtSignature.isNullOrBlank()
@@ -783,7 +792,7 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                     }
                     carriedSig = null  // consumed by this tool group
 
-                    // 输出 model 消息 (skip if every part dropped - an empty "parts" array is an
+                    // Output model message (skip if every part dropped - an empty "parts" array is an
                     // invalid Google payload, matching the guard on the tail flush below)
                     if (partsBuffer.isNotEmpty()) {
                         add(buildJsonObject {
@@ -793,7 +802,7 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                     }
                     partsBuffer.clear()
 
-                    // 紧跟 functionResponse
+                    // followed by functionResponse
                     add(buildJsonObject {
                         put("role", "user")
                         putJsonArray("parts") {
@@ -804,7 +813,7 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
             }
         }
 
-        // 输出剩余内容
+        // Output the remaining content
         if (partsBuffer.isNotEmpty()) {
             add(buildJsonObject {
                 put("role", "model")
@@ -911,7 +920,7 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                 put("id", toolCallId)
             }
             put("name", toolName)
-            // redactSecrets: password / private_key / token 等不得回灌给云端模型。
+            // redactSecrets: password / private_key / token, etc. must not be fed back to the cloud model.
             put("args", me.rerere.ai.util.redactSecrets(inputAsJson()))
             put("id", toolCallId)
         })
@@ -928,30 +937,30 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                 put("name", toolName)
                 put("id", toolCallId)
 
-                // 1. 拆分出纯文本部分
+                // 1. Split out the plain text part
                 val textParts = output.filterIsInstance<UIMessagePart.Text>()
                 
-                // 2. 提取所有的多模态(图片/视频/音频)，并直接转为 Google 要求的格式
-                // 过滤出最终包含 inlineData 的数据块
+                // 2. Extract all multi-modalities (pictures/videos/audio) and directly convert them to the format required by Google
+                // Filter out the data blocks that ultimately contain inlineData
                 val mediaGoogleParts = output
                     .filter { it !is UIMessagePart.Text }
                     .mapNotNull { it.toGooglePart() }
                     .filter { it.containsKey("inlineData") } 
 
-                // 3. 构建给模型看的结构化 response 节点
+                // 3. Construct a structured response node for the model to see
                 put("response", buildJsonObject {
-                    // 处理文本结果
+                    // Process text results
                     if (textParts.isNotEmpty()) {
                         put(
                             "result", 
                             textParts.joinToString("\n") { it.text }
                         )
                     } else if (mediaGoogleParts.isEmpty()) {
-                        // 如果工具啥都没返回，给个兜底成功状态
+                        // If the tool returns nothing, give a complete success status
                         put("result", " ")
                     }
 
-                    // 处理媒体数据（图片、音频、视频），打上 $ref 标签
+                    // Process media data (pictures, audio, video) and label it with $ref
                     mediaGoogleParts.forEachIndexed { index, _ ->
                         val refName = "media_ref_$index"
                         put(refName, buildJsonObject {
@@ -960,7 +969,7 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                     }
                 })
 
-                // 4. 将真实的 Base64 多媒体数据挂载到 parts 中，并建立指针绑定
+                // 4. Mount the real Base64 multimedia data into parts and establish pointer binding
                 if (mediaGoogleParts.isNotEmpty()) {
                     putJsonArray("parts") {
                         mediaGoogleParts.forEachIndexed { index, googlePart ->
@@ -968,15 +977,15 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                             val inlineData = googlePart["inlineData"]!!.jsonObject
 
                             add(buildJsonObject {
-                                // 重新组装 inlineData，并在内部注入 displayName
+                                // Reassemble inlineData and inject displayName internally
                                 put("inlineData", buildJsonObject {
-                                    // 复制原有的 mimeType 和 data
+                                    // Copy original mimeType and data
                                     inlineData.forEach { (k, v) -> put(k, v) }
-                                    // 添加能够让 $ref 认出它的唯一名称
+                                    // Add a unique name that $ref will recognize
                                     put("displayName", refName)
                                 })
                                 
-                                // 保留可能存在的其他字段
+                                // Keep other fields that may be present
                                 googlePart.forEach { (k, v) ->
                                     if (k != "inlineData") put(k, v)
                                 }

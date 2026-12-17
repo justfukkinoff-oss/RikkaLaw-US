@@ -5,13 +5,13 @@ import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
-// 每个流保留的最大字符数（尾部保留，超出部分从头部丢弃）
+// The maximum number of characters retained per stream (retained at the tail, and discarded from the head)
 const val MAX_BG_OUTPUT_CHARS = 32 * 1024
 
-// 单个 workspace 允许同时运行的后台进程数上限
+// The maximum number of background processes allowed to run simultaneously in a single workspace
 const val MAX_BG_PROCESSES = 5
 
-// 单个 workspace 保留的后台任务记录数上限（含已退出的），超出后淘汰最旧的已退出记录
+// The upper limit of the number of background task records retained by a single workspace (including exited ones). When exceeded, the oldest exited records will be eliminated.
 private const val MAX_ENTRIES_PER_ROOT = 16
 
 /**
@@ -145,10 +145,12 @@ class WorkspaceBackgroundProcesses(
 
     private fun Entry.toStatus(): BackgroundStatus {
         val alive = process.isAlive
-        if (!alive) {
-            // 进程刚退出时, drain 线程可能还没来得及把管道里剩余的字节写入 TailBuffer;
-            // 这里等一下(有界), 确保退出后上报的 output 是完整的, 呼应 readResult 里
-            // 对 StreamCollector 的 join(1_000) 处理
+        if (!alive && drainJoinAttempted.compareAndSet(false, true)) {
+            // When the process just exits, the drain thread may not have time to write the remaining bytes in the pipe to the TailBuffer;
+            // Wait here (bounded), make sure that the output reported after exiting is complete, echo in readResult
+            // Join(1_000) processing of StreamCollector. Only wait for the first status query: Ruosun process
+            // Inherited pipe fd is never closed, the drain thread will be permanently blocked, and list/status will be joined every time
+            // Once will cost you 2 seconds per query.
             stdoutDrainer.join(1_000)
             stderrDrainer.join(1_000)
         }
@@ -180,6 +182,21 @@ class WorkspaceBackgroundProcesses(
         val stderr = TailBuffer(MAX_BG_OUTPUT_CHARS)
         val stdoutDrainer = Drainer(process.inputStream, stdout)
         val stderrDrainer = Drainer(process.errorStream, stderr)
+        val drainJoinAttempted = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        init {
+            // Background tasks have no stdin API ([WorkspaceShellRunner.start] ignores
+            // context.stdin), so close the pipe immediately: a command that reads stdin
+            // (`cat`, `gh auth login`, anything prompt-driven) must see EOF, not an open
+            // pipe nobody will ever write to. Without this it blocks forever, pinning one
+            // of only [MAX_BG_PROCESSES] slots per root until manually killed. The
+            // foreground path closes stdin for the same reason (see Process.readResult).
+            try {
+                process.outputStream.close()
+            } catch (_: IOException) {
+                // Process already exited; nothing to close.
+            }
+        }
     }
 }
 
@@ -196,10 +213,10 @@ private class Drainer(stream: InputStream, buffer: TailBuffer) {
                 }
             }
         } catch (_: IOException) {
-            // 进程被强杀或自然退出时流会被关闭，阻塞中的 read 会抛异常，保留已读取内容即可
+            // When the process is forcibly killed or exits naturally, the stream will be closed, and the blocked read will throw an exception. Just keep the read content.
         }
     }.apply {
-        // daemon: 进程若残留 fd 导致 read() 永久阻塞，也不会阻止 JVM 退出
+        // daemon: If the process retains fd and causes read() to be permanently blocked, it will not prevent the JVM from exiting.
         isDaemon = true
         start()
     }

@@ -1,5 +1,5 @@
 plugins {
-    id("rikkahub.android.library")
+    id("rikkalaw.android.library")
 }
 
 android {

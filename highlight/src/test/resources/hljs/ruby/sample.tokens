@@ -6,7 +6,7 @@ comment	 name [String]
 	\n
 keyword	module
 	 
-title.class	RikkaHub
+title.class	RikkaLaw
 	\n  
 keyword	class
 	 
@@ -72,7 +72,7 @@ keyword	end
 	\n
 keyword	end
 	\n\nusers = [
-title.class	RikkaHub::User
+title.class	RikkaLaw::User
 	.new(
 string	"Rikka"
 	)]\nusers.each { |

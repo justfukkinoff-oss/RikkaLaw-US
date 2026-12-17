@@ -1,218 +1,218 @@
-# 消息生成链路文档
+# Message generation link document
 
-本文档描述从用户发送消息到 AI 回复完成的完整数据流，涉及的核心类与处理阶段。
+This document describes the complete data flow from the user sending a message to the completion of the AI ​​reply, including the core classes and processing stages involved.
 
-## 核心类概览
+## Core classes overview
 
-| 类                          | 职责                          |
+| kind                          | Responsibilities                          |
 |----------------------------|-----------------------------|
-| `ChatService`              | 入口与编排层，管理所有会话，对外暴露操作接口      |
-| `ConversationSession`      | 单个会话的状态容器（引用计数、生成 Job、处理状态） |
-| `GenerationHandler`        | 核心生成逻辑，驱动 Step 循环与工具调用      |
-| `InputMessageTransformer`  | 发送给 API 前对消息列表的变换管道         |
-| `OutputMessageTransformer` | 接收到流式 chunk 后对消息列表的变换管道     |
+| `ChatService`              | The entrance and orchestration layer manages all sessions and exposes the operation interface to the outside world.      |
+| `ConversationSession`      | State container for a single session (reference counting, job generation, processing state) |
+| `GenerationHandler`        | Core generation logic drives Step loops and tool calls      |
+| `InputMessageTransformer`  | Transformation pipeline for message list before sending to API         |
+| `OutputMessageTransformer` | The transformation pipeline of the message list after receiving the streaming chunk     |
 
 ---
 
-## 完整生成链路
+## Complete link generation
 
 ```
-用户发送消息
+User sends message
     │
     ▼
 ChatService.sendMessage()
-    ├── 取消上一个 Job（cancel + join）
-    ├── finishInterruptedPendingTools()  // 补全上次被打断的 Tool 输出
-    ├── preprocessUserInputParts()       // 对用户文本执行助手 regex 替换
-    ├── 将 UIMessage(USER) 追加到 Conversation.messageNodes
+    ├── Cancel the previous job (cancel + join)
+    ├── finishInterruptedPendingTools() // Complete the last interrupted Tool output
+    ├── preprocessUserInputParts() // Perform helper regex replacement on user text
+    ├── Append UIMessage(USER) to Conversation.messageNodes
     └── handleMessageComplete()
             │
             ▼
         GenerationHandler.generateText()   ← Flow<GenerationChunk>
-            │  (最多 maxSteps=256 轮循环)
+            │ (Maximum maxSteps=256 rounds)
             │
-            ├─ [若无待处理 Tool] generateInternal()
-            │       ├── 构建 internalMessages
-            │       │       ├── System message（系统提示 + 记忆 + tool.systemPrompt）
-            │       │       ├── limitContext() 按 contextMessageLimit 阶梯式裁剪历史
-            │       │       └── InputTransformers 管道
-            │       ├── 构建 TextGenerationParams
-            │       └── 调用 Provider
-            │               ├── stream=true → providerImpl.streamText() 逐 chunk emit
-            │               └── stream=false → providerImpl.generateText() 一次返回
+            ├─ [If there is no Tool to be processed] generateInternal()
+            │ ├── Build internalMessages
+            │ │ ├── System message (system prompt + memory + tool.systemPrompt)
+            │ │ ├── limitContext() press contextMessageLimit stepwise clipping history
+            │ │ └── InputTransformers pipeline
+            │ ├── Build TextGenerationParams
+            │ └── Call Provider
+            │ ├── stream=true → providerImpl.streamText() emit chunk by chunk
+            │ └── stream=false → providerImpl.generateText() returns once
             │
-            ├─ 每次收到 chunk → OutputTransformers.transforms() (实时)
+            ├─ Each time a chunk is received → OutputTransformers.transforms() (real-time)
             │                  → OutputTransformers.visualTransforms() → emit GenerationChunk
             │
-            ├─ 生成完毕 → OutputTransformers.visualTransforms()
+            ├─ Generation completed → OutputTransformers.visualTransforms()
             │           → OutputTransformers.onGenerationFinish()
-            │           → 设置 message.finishedAt
+            │ → Set message.finishedAt
             │
-            ├─ 检查最新消息中是否有未执行 Tool
-            │       ├── 无 Tool → break（生成结束）
-            │       ├── 有 Tool 且需要审批 → 设为 ToolApprovalState.Pending
-            │       │                        → emit → break（等待用户审批）
-            │       └── 有 Tool 且已审批 → 执行工具（见下）
+            ├─ Check whether there are unexecuted Tools in the latest news
+            │ ├── No Tool → break (end of generation)
+            │ ├── There is a Tool and requires approval → Set to ToolApprovalState.Pending
+            │ │ → emit → break (waiting for user approval)
+            │ └── There is a Tool and it has been approved → Execute the tool (see below)
             │
-            ├─ 工具执行
-            │       ├── Denied  → 输出 {"error": "denied by user"}
-            │       ├── Answered → 直接使用用户提供的答案
+            ├─ Tool execution
+            │ ├── Denied → Output {"error": "denied by user"}
+            │ ├── Answered → Directly use the answers provided by the user
             │       └── Auto / Approved → toolDef.execute(args)
-            │               ├── 若输出超 32KB 且有 shell 权限 → 截断并写入文件
-            │               └── CancellationException 必须向上传播（不能吞掉）
+            │ ├── If the output exceeds 32KB and you have shell permissions → truncate and write to the file
+            │ └── CancellationException must be propagated upward (cannot be swallowed)
             │
-            └─ 将执行结果写回 messages → emit → 继续下一 Step
-                    (Tool 结果内联在 ASSISTANT 消息的 parts 中，不创建 TOOL 角色消息)
+            └─ Write the execution result back to messages → emit → continue to the next step
+                    (Tool results are inlined in the parts of the ASSISTANT message, no TOOL role messages are created)
 
     ▼
-onCompletion（Flow 结束或取消）
+onCompletion (Flow ends or cancels)
     ├── cancelLiveUpdateNotification()
-    ├── 对所有消息 finishReasoning()（兜底）
-    └── 若 App 不在前台 → sendGenerationDoneNotification()
+    ├── finishReasoning() for all messages (cover the whole story)
+    └── If the App is not in the foreground → sendGenerationDoneNotification()
 
     ▼
 onSuccess
     ├── saveConversation()
-    ├── generateTitle()    （异步，使用 titleModel）
-    └── generateSuggestion()（异步，使用 suggestionModel）
+    ├── generateTitle() (asynchronous, using titleModel)
+    └── generateSuggestion() (asynchronous, using suggestionModel)
 ```
 
 ---
 
-## 阶段一：用户消息预处理
+## Phase 1: User message preprocessing
 
-**入口**：`ChatService.preprocessUserInputParts()`
+**Entry**: `ChatService.preprocessUserInputParts()`
 
-对用户输入的 `UIMessagePart.Text` 执行 `Assistant.replaceRegexes(scope=USER)`，即助手配置中 `AffectScope.USER`
-的正则替换规则，用于规范化或脱敏输入文本。非文本 Part（图片、文档等）不参与处理。
+Execute `Assistant.replaceRegexes(scope=USER)` on the `UIMessagePart.Text` entered by the user, that is, `AffectScope.USER` in the assistant configuration
+Regular replacement rules for normalizing or desensitizing input text. Non-text parts (pictures, documents, etc.) are not involved in processing.
 
 ---
 
-## 阶段二：InputMessage 变换管道
+## Stage 2: InputMessage transformation pipeline
 
-**时机**：`generateInternal()` 构建 `internalMessages` 后，发送给 API 前调用。
+**Timing**: `generateInternal()` is called after constructing `internalMessages` and before sending it to the API.
 
-变换器按顺序执行（`fold`），每个变换器接收上一个的输出：
+Transformers are executed in order (`fold`), with each transformer receiving the output of the previous one:
 
-| 顺序 | 变换器                            | 说明                                       |
+| order | converter                            | illustrate                                       |
 |----|--------------------------------|------------------------------------------|
-| 1  | `TimeReminderTransformer`      | 在系统消息中注入当前时间/日期                          |
-| 2  | `PromptInjectionTransformer`   | 注入 ModeInjection 和 Lorebook 触发的提示词       |
-| 3  | `PlaceholderTransformer`       | 替换消息中的 `{{placeholder}}` 占位符             |
-| 4  | `DocumentAsPromptTransformer`  | 将文档附件转换为文本内容注入消息                         |
-| 5  | `OcrTransformer`               | 对图片 Part 执行 OCR，将识别结果附加为文本               |
-| 6  | `TemplateTransformer`          | 用 Pebble 模板引擎渲染消息（可访问 time/date/role 变量） |
-| 7  | `WorkspaceReminderTransformer` | 若对话关联 Workspace，注入工作区路径提示                |
+| 1  | `TimeReminderTransformer`      | Inject current time/date in system messages                          |
+| 2  | `PromptInjectionTransformer`   | Inject prompt words triggered by ModeInjection and Lorebook       |
+| 3  | `PlaceholderTransformer`       | Replace `{{placeholder}}` placeholder in message             |
+| 4  | `DocumentAsPromptTransformer`  | Convert document attachments to text content for injection into messages                         |
+| 5  | `OcrTransformer`               | Perform OCR on the image Part and append the recognition results as text               |
+| 6  | `TemplateTransformer`          | Render messages with the Pebble template engine (with access to time/date/role variables) |
+| 7  | `WorkspaceReminderTransformer` | If the conversation is associated with Workspace, inject the workspace path prompt                |
 
-`PromptInjectionTransformer` 支持四种注入位置：
+`PromptInjectionTransformer` supports four injection locations:
 
-- `BEFORE_SYSTEM_PROMPT` / `AFTER_SYSTEM_PROMPT` — 插入到系统消息前后
-- `TOP_OF_CHAT` — 插入到第一条用户消息前
-- `BOTTOM_OF_CHAT` — 插入到最后一条消息前
-- `AT_DEPTH` — 从最新消息往前数第 N 条处插入
+- `BEFORE_SYSTEM_PROMPT` / `AFTER_SYSTEM_PROMPT` — inserted before and after system messages
+- `TOP_OF_CHAT` — inserted before the first user message
+- `BOTTOM_OF_CHAT` — inserted before the last message
+- `AT_DEPTH` — Insert N items from the latest news
 
 ---
 
-## 阶段三：OutputMessage 变换管道
+## Stage 3: OutputMessage Transformation Pipeline
 
-分三个时机调用：
+Called at three times:
 
-| 时机                  | 方法                     | 说明                             |
+| opportunity                  | method                     | illustrate                             |
 |---------------------|------------------------|--------------------------------|
-| 流式 chunk 到达时（实时）    | `transforms()`         | 真实变换，用于内部消息存储                  |
-| 流式 chunk 到达时（UI 展示） | `visualTransforms()`   | 视觉变换，不影响实际存储（如流式 think tag 转换） |
-| 生成完全结束后             | `onGenerationFinish()` | 最终后处理，如 base64 图片落盘            |
+| When streaming chunks arrive (real time)    | `transforms()`         | Real transformation, used for internal message storage                  |
+| When streaming chunk arrives (UI display) | `visualTransforms()`   | Visual transformation without affecting actual storage (such as streaming think tag conversion) |
+| After the generation is completely completed             | `onGenerationFinish()` | Final post-processing, such as base64 image downloading            |
 
-当前 Output 变换器：
+Current Output transformer:
 
-| 变换器                                 | transforms            | visualTransform               | onGenerationFinish |
+| converter                                 | transforms            | visualTransform               | onGenerationFinish |
 |-------------------------------------|-----------------------|-------------------------------|--------------------|
-| `ThinkTagTransformer`               | —                     | ✓（`<think>` → Reasoning Part） | ✓（最终提取）            |
-| `Base64ImageToLocalFileTransformer` | —                     | —                             | ✓（base64 → 本地文件）   |
-| `RegexOutputTransformer`            | ✓（助手 regex OUTPUT 替换） | —                             | —                  |
+| `ThinkTagTransformer`               | —                     | ✓(`<think>` → Reasoning Part) | ✓ (final extraction)            |
+| `Base64ImageToLocalFileTransformer` | —                     | —                             | ✓ (base64 → local file)   |
+| `RegexOutputTransformer`            | ✓ (Helper regex OUTPUT replacement) | —                             | —                  |
 
 ---
 
-## 阶段四：工具系统
+## Stage 4: Tool system
 
-### 工具注册顺序
+### Tool registration sequence
 
-`handleMessageComplete()` 中按如下顺序构建工具列表：
+The tool list is built in `handleMessageComplete()` in the following order:
 
-1. **Search Tools**（`createSearchTools`）— 当 `settings.enableWebSearch = true` 时
-2. **Local Tools**（`localTools.getTools(assistant.localTools)`）— 按助手配置启用：
-  - `JavascriptEngine`：执行 JS 代码片段
-  - `TimeInfo`：获取当前时间
-  - `Clipboard`：读写剪贴板
-  - `Tts`：文字转语音
-  - `AskUser`：向用户提问（需审批）
-  - `ScreenTime`：获取屏幕使用时间
-3. **Conversation Tools**（`createConversationTools`）— `enableRecentChatsReference = true` 时，查询历史对话
-4. **Workspace Tools**（`createWorkspaceToolsIfReady`）— Workspace Shell 就绪时注入，含 `workspace_shell`
-5. **Skill Tools**（`createSkillTools`）— 助手启用的 Skill 列表
-6. **MCP Tools** — 所有已连接 MCP 服务器的工具，命名格式 `mcp__{serverName}__{toolName}`
-7. **Memory Tools**（`buildMemoryTools`，内置于 GenerationHandler）— `enableMemory = true` 时，支持记忆的增删改
+1. **Search Tools** (`createSearchTools`) — when `settings.enableWebSearch = true`
+2. **Local Tools** (`localTools.getTools(assistant.localTools)`) — Enabled by assistant configuration:
+  - `JavascriptEngine`: Execute JS code snippets
+  - `TimeInfo`: Get the current time
+  - `Clipboard`: read and write clipboard
+  - `Tts`: text-to-speech
+  - `AskUser`: Ask a question to the user (requires approval)
+  - `ScreenTime`: Get screen usage time
+3. **Conversation Tools** (`createConversationTools`) — Query historical conversations when `enableRecentChatsReference = true`
+4. **Workspace Tools** (`createWorkspaceToolsIfReady`) — Injected when the Workspace Shell is ready, including `workspace_shell`
+5. **Skill Tools** (`createSkillTools`) — List of Skills enabled by the assistant
+6. **MCP Tools** — All tools connected to the MCP server, naming format `mcp__{serverName}__{toolName}`
+7. **Memory Tools** (`buildMemoryTools`, built in GenerationHandler) - When `enableMemory = true`, support addition, deletion and modification of memory
 
-### 工具审批状态机
+### Tool Approval State Machine
 
 ```
-Auto（默认）
+Auto (default)
     │ toolDef.needsApproval() == true
     ▼
-Pending ──── 用户操作 ────► Approved → 执行工具
-                       ──► Denied   → 返回拒绝错误
-                       ──► Answered → 使用用户提供的文本作为结果
+Pending ──── User Action ────► Approved → Execute Tool
+                       ──► Denied → Return a rejection error
+                       ──► Answered → Use user-supplied text as result
 ```
 
-审批流程由 `ChatService.handleToolApproval()` 触发，更新状态后重新调用 `handleMessageComplete()`，`GenerationHandler` 检测到
-`canResumeExecution` 的 Tool 后直接跳过本轮生成，进入工具执行阶段。
+The approval process is triggered by `ChatService.handleToolApproval()`, and `handleMessageComplete()` is called again after updating the status, and `GenerationHandler` detects
+`canResumeExecution` Tool directly skips this round of generation and enters the tool execution phase.
 
-### 工具输出截断
+### Tool output truncation
 
-当 Workspace Shell 工具可用且工具输出超过 **32KB** 时，输出被截断：
+When the Workspace Shell tool is available and the tool output exceeds **32KB**, the output is truncated:
 
-- 前 4KB 保留在消息中
-- 完整输出写入 `filesDir/tool_outputs/{toolCallId}.txt`
-- 消息中附带 shell 读取指令提示
-
----
-
-## 阶段五：会话生命周期管理
-
-`ConversationSession` 使用**原子引用计数**管理内存生命周期：
-
-- `acquire()` / `release()` — UI 页面打开/关闭时调用
-- `refCount == 0 && !isGenerating` — 触发 5 秒空闲超时后，`ChatService.removeSession()` 清理 session
-- `setJob()` — 设置生成 Job，完成后自动置 null 并触发空闲检查
+- The first 4KB are retained in the message
+- Complete output is written to `filesDir/tool_outputs/{toolCallId}.txt`
+- The message comes with a shell read command prompt.
 
 ---
 
-## 阶段六：后台通知
+## Phase Five: Session Lifecycle Management
 
-| 通知类型                 | 触发条件           | Channel                                    |
+`ConversationSession` uses atomic reference counting to manage memory lifetime:
+
+- `acquire()` / `release()` — called when the UI page is opened/closed
+- `refCount == 0 && !isGenerating` — `ChatService.removeSession()` cleans up the session after triggering a 5 second idle timeout
+- `setJob()` — Set the generated Job, automatically set to null after completion and trigger idle check
+
+---
+
+## Stage six: background notification
+
+| notification type                 | Trigger condition           | Channel                                    |
 |----------------------|----------------|--------------------------------------------|
-| Live Update（ongoing） | 生成过程中且 App 在后台 | `CHAT_LIVE_UPDATE_NOTIFICATION_CHANNEL_ID` |
-| 生成完成                 | 生成结束且 App 在后台  | `CHAT_COMPLETED_NOTIFICATION_CHANNEL_ID`   |
+| Live Update(ongoing) | During the build process and the app is in the background | `CHAT_LIVE_UPDATE_NOTIFICATION_CHANNEL_ID` |
+| Generation completed                 | The build ends and the app is in the background  | `CHAT_COMPLETED_NOTIFICATION_CHANNEL_ID`   |
 
-Live Update 通知内容根据当前生成状态动态更新：
+Live Update notification content is dynamically updated based on the current build status:
 
-- 工具执行中 → 显示工具名与输入预览
-- 推理中（Reasoning）→ 显示推理内容片段
-- 写回复中 → 显示文本内容片段
+- The tool is executing → Display tool name and input preview
+- Reasoning → Display reasoning content fragments
+- Writing a reply → Show text snippet
 
 ---
 
-## 关键文件路径
+## Key file path
 
 ```
-app/src/main/java/me/rerere/rikkahub/
+app/src/main/java/me/rerere/rikkalaw/
 ├── service/
-│   ├── ChatService.kt              # 编排入口
-│   └── ConversationSession.kt      # 会话状态容器
+│ ├── ChatService.kt # Arrangement entrance
+│ └── ConversationSession.kt # Conversation state container
 └── data/ai/
-    ├── GenerationHandler.kt        # 核心生成逻辑
+    ├── GenerationHandler.kt # Core generation logic
     ├── transformers/
-    │   ├── Transformer.kt          # 接口定义与扩展函数
+    │ ├── Transformer.kt # Interface definition and extension function
     │   ├── PromptInjectionTransformer.kt
     │   ├── TemplateTransformer.kt
     │   ├── TimeReminderTransformer.kt
@@ -230,5 +230,5 @@ app/src/main/java/me/rerere/rikkahub/
         ├── SkillsTools.kt
         ├── MemoryTools.kt
         └── local/
-            └── LocalTools.kt       # 本地工具注册表
+            └── LocalTools.kt # Local tool registry
 ```

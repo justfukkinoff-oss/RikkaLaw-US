@@ -17,8 +17,8 @@ import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * 使用服务账号（email + private key PEM）换取 Google OAuth2 Access Token。
- * 构造时传入 OkHttpClient；调用时传 email、私钥 PEM 与 scopes。
+ * Use service account (email + private key PEM) to exchange for Google OAuth2 Access Token.
+ * Pass in OkHttpClient when constructing; pass email, private key PEM and scopes when calling.
  */
 class ServiceAccountTokenProvider(
     private val http: OkHttpClient
@@ -51,10 +51,10 @@ class ServiceAccountTokenProvider(
     }
 
     /**
-     * @param serviceAccountEmail  形如 xxx@project-id.iam.gserviceaccount.com
-     * @param privateKeyPem        服务账号 JSON 中的 private_key 字段（PKCS#8 PEM, 含 -----BEGIN PRIVATE KEY-----）
-     * @param scopes               OAuth scopes，默认 cloud-platform；多个 scope 用 List 传入
-     * @return                     access token 字符串
+     * @param serviceAccountEmail is in the form of xxx@project-id.iam.gserviceaccount.com
+     * @param privateKeyPem private_key field in service account JSON (PKCS#8 PEM, including -----BEGIN PRIVATE KEY-----)
+     * @param scopes OAuth scopes, default cloud-platform; multiple scopes are passed in using List
+     * @return access token string
      */
     suspend fun fetchAccessToken(
         serviceAccountEmail: String,
@@ -70,7 +70,7 @@ class ServiceAccountTokenProvider(
             }
         }
         val now = Instant.now().epochSecond
-        val exp = now + 3600 // 最长 1h
+        val exp = now + 3600 // Maximum 1h
 
         val headerJson = """{"alg":"RS256","typ":"JWT"}"""
         val claimJson = """{

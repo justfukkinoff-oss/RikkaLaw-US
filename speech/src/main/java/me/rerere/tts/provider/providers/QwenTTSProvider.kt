@@ -31,10 +31,10 @@ class QwenTTSProvider : TTSProvider<TTSProviderSetting.Qwen> {
         request: TTSRequest
     ): Flow<AudioChunk> = flow {
         require(!providerSetting.model.startsWith("qwen3-tts")) {
-            "旧版 Qwen3 TTS 模型已不再支持，请在 TTS 设置中改用 qwen-audio-3.1-tts-flash"
+            "The old Qwen3 TTS model is no longer supported, please use qwen-audio-3.1-tts-flash in TTS settings instead"
         }
         require(!providerSetting.baseUrl.contains("{WorkspaceId}")) {
-            "请在 Base URL 中将 {WorkspaceId} 替换为阿里云百炼业务空间 ID"
+            "Please replace {WorkspaceId} with the Alibaba Cloud Bailian business space ID in the Base URL"
         }
 
         val requestBody = JSONObject().apply {
@@ -86,7 +86,7 @@ class QwenTTSProvider : TTSProvider<TTSProviderSetting.Qwen> {
                     }
                 }
 
-                // 兼容最后一个 SSE event 后没有空行、直接 EOF 的响应。
+                // Compatible with no blank line and direct EOF response after the last SSE event.
                 if (currentData.isNotEmpty()) {
                     parseSSEData(currentData.toString(), providerSetting)?.let { emit(it) }
                 }

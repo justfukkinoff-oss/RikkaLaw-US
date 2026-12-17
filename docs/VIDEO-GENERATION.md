@@ -35,11 +35,11 @@ vendor                submit → poll → (expiring) download URL
 
 | Family | Host | Submit | Poll | Success | Terminal words |
 |---|---|---|---|---|---|
-| **DashScope** Wan (万相) | `*.aliyuncs.com` (dashscope) | `POST /api/v1/services/aigc/video-generation/video-synthesis` (+`X-DashScope-Async: enable`), or `…/image2video/video-synthesis` with a first frame | `GET /api/v1/tasks/{id}` | `SUCCEEDED` → `output.video_url` | `FAILED`, `CANCELED`, `UNKNOWN` |
+| **DashScope** Wan | `*.aliyuncs.com` (dashscope) | `POST /api/v1/services/aigc/video-generation/video-synthesis` (+`X-DashScope-Async: enable`), or `…/image2video/video-synthesis` with a first frame | `GET /api/v1/tasks/{id}` | `SUCCEEDED` → `output.video_url` | `FAILED`, `CANCELED`, `UNKNOWN` |
 | **Volcengine** Ark / BytePlus (Seedance) | `ark*.volces.com`, `ark*.bytepluses.com` | `POST /contents/generations/tasks` | `GET /contents/generations/tasks/{id}` | `succeeded` → `content.video_url` | `failed`, `expired`, `canceled`, `cancelled` |
-| **MiniMax** Hailuo (海螺) — two dialects | `api.minimaxi.com`, `*.minimax.chat`, `*.minimax.cn`, `*.minimax.io` | classic `POST /v1/video_generation`; H3 `POST /v2/video_generation` (`content[]`) | classic `GET /v1/query/video_generation?task_id=` then `GET /v1/files/retrieve?file_id=`; H3 `GET /v2/query/video_generation/{id}` | classic `Success` → `file_id` → `download_url`; H3 `succeeded` → `task.content.url` | `Fail` / `failed`, `cancelled` |
-| **Zhipu** CogVideoX / 清影 | `open.bigmodel.cn`, `api.z.ai` | `POST /api/paas/v4/videos/generations` | `GET /api/paas/v4/async-result/{id}` | `SUCCESS` → `video_result[0].url` | `FAIL` |
-| **SiliconFlow** 硅基流动 | `api.siliconflow.cn`, `api.siliconflow.com` | `POST /v1/video/submit` | **`POST`** `/v1/video/status` with `{requestId}` | `Succeed` → `results.videos[0].url` | `Failed` |
+| **MiniMax** Hailuo (conch) — two dialects | `api.minimaxi.com`, `*.minimax.chat`, `*.minimax.cn`, `*.minimax.io` | classic `POST /v1/video_generation`; H3 `POST /v2/video_generation` (`content[]`) | classic `GET /v1/query/video_generation?task_id=` then `GET /v1/files/retrieve?file_id=`; H3 `GET /v2/query/video_generation/{id}` | classic `Success` → `file_id` → `download_url`; H3 `succeeded` → `task.content.url` | `Fail` / `failed`, `cancelled` |
+| **Zhipu** CogVideoX / Qingying | `open.bigmodel.cn`, `api.z.ai` | `POST /api/paas/v4/videos/generations` | `GET /api/paas/v4/async-result/{id}` | `SUCCESS` → `video_result[0].url` | `FAIL` |
+| **SiliconFlow** Silicon-based flow | `api.siliconflow.cn`, `api.siliconflow.com` | `POST /v1/video/submit` | **`POST`** `/v1/video/status` with `{requestId}` | `Succeed` → `results.videos[0].url` | `Failed` |
 
 ### Per-vendor quirks worth remembering
 
@@ -86,20 +86,20 @@ matrix itself.
 ## Verification
 
 The pure parts are pinned by JVM unit tests (`app/src/test/…/providers/openai/*VideoRequestTest.kt`)
-and run in CI: `:app:assemblePure`, `:app:testPureUnitTest`, `:ai:testDebugUnitTest`. Real clips
+and run in CI: `:app:assemblePureRelease`, `:app:testPureReleaseUnitTest`, `:ai:testDebugUnitTest`. Real clips
 still require a real key and a real device — the request shapes are verified against the vendors'
 published contracts, not against live traffic.
 
-## 中文说明
+## Chinese description
 
-生视频要走「工具层 → provider 层 → 厂商原生异步任务 API」三段。**厂商层只谈协议**（建任务、轮询、
-给下载 URL），下载与落盘由上层做（所有厂商的 URL 都会过期）；**能不进网络就决定的逻辑一律做成纯函数**
-放 `*VideoRequest.kt`，好让纯 JVM 测试盯住。**凭据不新开一套**：用用户已配好的 OpenAI 兼容 provider 的
-baseUrl 认厂商（DashScope / 火山 Ark / MiniMax / 智谱 / 硅基流动 五家），走同一套 key 轮换。
+To create a video, you need to go through three stages: "Tool layer → provider layer → manufacturer's native asynchronous task API". **The manufacturer layer only talks about protocols** (create tasks, polling,
+Download URL), downloading and disk placement are done by the upper layer (URLs from all manufacturers will expire); **The logic that can be determined without entering the network will be made into pure functions**
+Put `*VideoRequest.kt` so that pure JVM tests can focus on it. **Do not open a new set of credentials**: Use the OpenAI compatible provider that has been configured by the user
+baseUrl recognizes five manufacturers (DashScope / Volcano Ark / MiniMax / Zhipu / Silicon-based Mobile), and uses the same set of key rotation.
 
-各家的差异集中在：时长语义（有的固定 5 秒、有的只能 5/10、有的 2–15）、比例字段的词汇
-（`size` / `ratio` / `image_size`，且 MiniMax 的 `resolution` 是画质档位不是比例）、以及
-「首帧怎么塞」（data URI 还是裸 base64）。
+The differences among each company focus on: duration semantics (some are fixed at 5 seconds, some can only be 5/10, and some are 2–15), and the vocabulary of the proportion field
+(`size` / `ratio` / `image_size`, and MiniMax’s `resolution` is the image quality level, not the ratio), and
+"How to stuff the first frame" (data URI or bare base64).
 
-早先那个未接线的 `videogen` 模块已删除，但它想做的更宽能力面（尾帧、参考图/视频/音频、文档/网页输入、
-callback、seed / watermark / 有声 / 提示词增强、用量计量）被记在上面的路线图里，眼下**刻意不做**。
+The earlier unwired `videogen` module has been deleted, but it wants to do a wider range of capabilities (last frame, reference image/video/audio, document/web page input,
+callback, seed / watermark / audio / prompt word enhancement, dosage measurement) are recorded in the road map above, and are **deliberately not done** at the moment.

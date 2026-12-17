@@ -1,23 +1,23 @@
 # Stream trace fixtures
 
-每个目录包含两个文件：
+Each directory contains two files:
 
-- `events.jsonl`：每行一个序列化后的 `SseEvent`，记录在 HTTP 客户端完成 SSE 分帧之后、Provider
-  解码之前。不要记录 Authorization 等请求头。
-- `expected.json`：`StreamChunkDecoder` 与 `StreamChunkHandler` 处理完成后的稳定语义快照。
-  时间戳、随机消息 ID 等易变字段不进入快照。
+- `events.jsonl`: One serialized `SseEvent` per line, recorded in the Provider after the HTTP client completes SSE framing.
+  before decoding. Do not log Authorization and other request headers.
+- `expected.json`: Stable semantic snapshot after processing of `StreamChunkDecoder` and `StreamChunkHandler` is completed.
+  Volatile fields such as timestamps and random message IDs do not enter the snapshot.
 
-新增或更新轨迹时，应保留 Provider 返回的 `id`、`event` 和 `data`，首次提交前人工审阅
-`expected.json`。常规单元测试只离线回放这些文件，不访问网络。
+When adding or updating a track, the `id`, `event` and `data` returned by the Provider should be retained and reviewed manually before submission for the first time.
+`expected.json`. Regular unit tests only play back these files offline and do not access the network.
 
-录制新轨迹后，可在 `ai` 模块目录运行以下命令重新生成语义快照：
+After recording a new track, you can run the following command in the `ai` module directory to regenerate the semantic snapshot:
 
 ```bash
 UPDATE_STREAM_TRACE_SNAPSHOTS=true ../gradlew testDebugUnitTest \
   --tests me.rerere.ai.provider.stream.StreamTraceReplayTest
 ```
 
-快照会保留工具调用 ID、完整 metadata、思考文本、工具名称与参数及 token usage。图片数据保留在
-`events.jsonl`，快照只记录 MIME 类型、解码后的字节数和 SHA-256，避免重复存储大段 Base64。
-Gemini 图像轨迹还会逐字比较 Provider 原始签名与解码后 metadata，验证签名在流式转换过程中
-未被修改。
+The snapshot retains the tool call ID, complete metadata, thought text, tool name and parameters, and token usage. Image data is retained in
+`events.jsonl`, the snapshot only records the MIME type, decoded bytes and SHA-256 to avoid repeatedly storing large segments of Base64.
+
+Not modified.

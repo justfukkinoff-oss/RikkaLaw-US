@@ -1,0 +1,232 @@
+package me.rerere.rikkalaw.data.db
+
+import androidx.room.AutoMigration
+import androidx.room.Database
+import androidx.room.DeleteTable
+import androidx.room.RoomDatabase
+import androidx.room.TypeConverter
+import androidx.room.TypeConverters
+import androidx.room.migration.AutoMigrationSpec
+import me.rerere.ai.core.TokenUsage
+import me.rerere.rikkalaw.data.agentrun.AgentRun
+import me.rerere.rikkalaw.data.agentrun.AgentRunDao
+import me.rerere.rikkalaw.data.agentrun.RunCheckpointDao
+import me.rerere.rikkalaw.data.agentrun.RunCheckpointEntity
+import me.rerere.rikkalaw.data.db.dao.ConversationDAO
+import me.rerere.rikkalaw.data.db.dao.ConversationCompactionDAO
+import me.rerere.rikkalaw.data.db.dao.FavoriteDAO
+import me.rerere.rikkalaw.data.db.dao.FolderDAO
+import me.rerere.rikkalaw.data.db.dao.GenMediaDAO
+import me.rerere.rikkalaw.data.db.dao.ManagedFileDAO
+import me.rerere.rikkalaw.data.db.dao.MemoryDAO
+import me.rerere.rikkalaw.data.db.dao.MemoryFactDAO
+import me.rerere.rikkalaw.data.db.dao.MessageNodeDAO
+import me.rerere.rikkalaw.data.db.dao.ScheduledJobDao
+import me.rerere.rikkalaw.data.db.dao.ScheduledJobRunDao
+import me.rerere.rikkalaw.data.db.dao.SshHostDao
+import me.rerere.rikkalaw.data.db.dao.TelegramChatDao
+import me.rerere.rikkalaw.data.db.dao.WorkspaceDAO
+import me.rerere.rikkalaw.data.db.entity.ConversationEntity
+import me.rerere.rikkalaw.data.db.entity.ConversationCompactionEntity
+import me.rerere.rikkalaw.data.db.entity.FavoriteEntity
+import me.rerere.rikkalaw.data.db.entity.FolderEntity
+import me.rerere.rikkalaw.data.db.entity.GenMediaEntity
+import me.rerere.rikkalaw.data.db.entity.ManagedFileEntity
+import me.rerere.rikkalaw.data.db.entity.MemoryEntity
+import me.rerere.rikkalaw.data.db.entity.MemoryFactEntity
+import me.rerere.rikkalaw.data.db.entity.MessageNodeEntity
+import me.rerere.rikkalaw.data.db.entity.ScheduledJobEntity
+import me.rerere.rikkalaw.data.db.entity.ScheduledJobRunEntity
+import me.rerere.rikkalaw.data.db.entity.SshHostEntity
+import me.rerere.rikkalaw.data.db.entity.TelegramChatEntity
+import me.rerere.rikkalaw.data.db.entity.WorkspaceEntity
+import me.rerere.rikkalaw.data.db.migrations.Migration_16_17
+import me.rerere.rikkalaw.data.mission.MissionDao
+import me.rerere.rikkalaw.data.mission.MissionEntity
+import me.rerere.rikkalaw.data.runevent.RunEventDao
+import me.rerere.rikkalaw.data.runevent.RunEventEntity
+import me.rerere.rikkalaw.data.db.migrations.Migration_20_21
+import me.rerere.rikkalaw.data.db.migrations.Migration_21_22
+import me.rerere.rikkalaw.data.db.migrations.Migration_22_23
+import me.rerere.rikkalaw.data.db.migrations.Migration_8_9
+import me.rerere.rikkalaw.runtime.util.JsonInstant
+import me.rerere.rikkalaw.workflow.db.WorkflowDao
+import me.rerere.rikkalaw.workflow.db.WorkflowEntity
+import me.rerere.rikkalaw.workflow.db.WorkflowRunDao
+import me.rerere.rikkalaw.workflow.db.WorkflowRunEntity
+
+@Database(
+    entities = [
+        ConversationEntity::class,
+        ConversationCompactionEntity::class,
+        MemoryEntity::class,
+        MemoryFactEntity::class,
+        GenMediaEntity::class,
+        MessageNodeEntity::class,
+        ManagedFileEntity::class,
+        FavoriteEntity::class,
+        ScheduledJobEntity::class,
+        ScheduledJobRunEntity::class,
+        SshHostEntity::class,
+        TelegramChatEntity::class,
+        WorkflowEntity::class,
+        WorkflowRunEntity::class,
+        AgentRun::class,
+        WorkspaceEntity::class,
+        FolderEntity::class,
+        MissionEntity::class,
+        RunEventEntity::class,
+        RunCheckpointEntity::class,
+    ],
+    version = 39,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 5, to = 6),
+        AutoMigration(from = 7, to = 8),
+        AutoMigration(from = 8, to = 9, spec = Migration_8_9::class),
+        AutoMigration(from = 9, to = 10),
+        AutoMigration(from = 10, to = 11),
+        AutoMigration(from = 12, to = 13),
+        AutoMigration(from = 16, to = 17, spec = Migration_16_17::class),
+        AutoMigration(from = 17, to = 18),
+        AutoMigration(from = 18, to = 19),
+        AutoMigration(from = 19, to = 20),
+        AutoMigration(from = 20, to = 21, spec = Migration_20_21::class),
+        AutoMigration(from = 21, to = 22, spec = Migration_21_22::class),
+        AutoMigration(from = 22, to = 23, spec = Migration_22_23::class),
+        // v25: upstream 2.2.6 added conversation-level custom_system_prompt / mode_injection_ids
+        // / lorebook_ids columns (all carry defaultValue, so a plain auto-migration suffices).
+        AutoMigration(from = 24, to = 25),
+        // v26: the 2.3.1 merge brings upstream's workspaces table (WorkspaceEntity). Existing
+        // fork users never had it, so Room auto-creates the table on this step.
+        AutoMigration(from = 25, to = 26),
+        // v27: upstream 2.4.x added conversation folders (FolderEntity -> conversation_folder
+        // table) plus a folder_id column on ConversationEntity (defaultValue ""). Both are pure
+        // additions; upstream numbered it as their v24, folded into the fork's version space here.
+        AutoMigration(from = 26, to = 27),
+        // v28: indices only. Conversation listing, assistant memory lookup, the enabled-job
+        // scan and per-job run history were all full table scans; see each entity for which
+        // query shape its index covers. Pure additions, so Room generates the CREATE INDEX
+        // statements itself.
+        AutoMigration(from = 27, to = 28),
+        // v29: the conversation_compaction table backing automatic context compaction. The
+        // table is a pure addition and the original message nodes are left untouched, so Room
+        // creates it outright. Numbered 29 rather than 28 because the fork's v28 was already
+        // taken by the index migration above.
+        AutoMigration(from = 28, to = 29),
+        // v30: a chat_model_id column on ConversationEntity so subagent_dispatch's model_id
+        // override (#28) survives ChatService.initializeConversation reloading the conversation
+        // from Room. Nullable-equivalent (empty string default, matching folder_id), so a plain
+        // auto-migration suffices.
+        AutoMigration(from = 29, to = 30),
+        // v31: the 2.5.1 merge brings upstream's workspace "Shell compatibility mode" flag,
+        // adding a column to WorkspaceEntity. Hand-written as Migration_30_31 (registered in
+        // AppDatabaseFactory) instead of a plain auto-migration: a database restored from an
+        // upstream 2.5.x backup can already carry this column, and an unconditional ADD COLUMN
+        // crash-loops the app on every launch (issue #105).
+        // v32: the workbench Mission tables (missions + mission_events). Both are pure
+        // additions, so Room's auto-migration creates them outright; no backup can carry
+        // them since the rikkalaw line never shipped a workbench before.
+        AutoMigration(from = 31, to = 32),
+        // v33: the workbench mission_events timeline is generalised into the unified
+        // run_events journal (RunEventEntity) so any execution path — chat turns,
+        // sub-agent runs, cron jobs, workflows — can append observability events.
+        // mission_events is dropped via the [Migration_32_33] spec: its rows were a
+        // throwaway timeline cache, and the rikkalaw line never shipped a workbench before
+        // v32, so no user data is lost. run_events is created by Room's auto-diff.
+        AutoMigration(from = 32, to = 33, spec = Migration_32_33::class),
+        AutoMigration(from = 33, to = 34),
+        // v35 (Batch A, mission runtime): six execution/configuration columns on `missions`
+        // (workspace, approval mode, limits, resume counter, last run, execution state).
+        // Pure nullable/defaulted additions, so Room's auto-diff handles them; the
+        // backup-restore path backfills them in ImportedDatabaseReconciler.
+        AutoMigration(from = 34, to = 35),
+        // v36 (batch B, start modes): trigger/schedule columns on `missions` — the trigger spec
+        // JSON, its armed flag, cooldown + daily-cap guard rails and the fire counters.
+        // Pure nullable/defaulted additions, so Room's auto-diff handles them; the
+        // backup-restore path backfills them in ImportedDatabaseReconciler.
+        AutoMigration(from = 35, to = 36),
+        // v37 (Batch C, workflow documents): `missions.workflow_path` — the workspace-relative
+        // .md playbook a mission follows (null = the model chooses / works without one).
+        // Nullable addition, so Room's auto-diff handles it; the backup-restore path
+        // backfills it in ImportedDatabaseReconciler.
+        AutoMigration(from = 36, to = 37),
+        // v38 (context compression C batch, memory write gate): five columns on `MemoryEntity` — kind,
+        // created_at, valid_to, embedding, embedding_model. Every one carries a default or is
+        // nullable, so Room's auto-diff handles the addition; the backup-restore path backfills
+        // them in ImportedDatabaseReconciler.
+        AutoMigration(from = 37, to = 38),
+        // v39 (context compression B batch, structured facts): the bi-temporal `memory_fact` table. A pure
+        // addition, so Room creates it outright; the backup-restore path pre-creates it in
+        // ImportedDatabaseReconciler.FORK_ONLY_DDL because it is a fork-only table.
+        AutoMigration(from = 38, to = 39),
+    ]
+)
+@TypeConverters(TokenUsageConverter::class)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun conversationDao(): ConversationDAO
+
+    abstract fun conversationCompactionDao(): ConversationCompactionDAO
+
+    abstract fun memoryDao(): MemoryDAO
+
+    abstract fun memoryFactDao(): MemoryFactDAO
+
+    abstract fun genMediaDao(): GenMediaDAO
+
+    abstract fun messageNodeDao(): MessageNodeDAO
+
+    abstract fun managedFileDao(): ManagedFileDAO
+
+    abstract fun favoriteDao(): FavoriteDAO
+
+    abstract fun scheduledJobDao(): ScheduledJobDao
+
+    abstract fun scheduledJobRunDao(): ScheduledJobRunDao
+
+    abstract fun sshHostDao(): SshHostDao
+
+    abstract fun telegramChatDao(): TelegramChatDao
+
+    abstract fun workflowDao(): WorkflowDao
+
+    abstract fun workflowRunDao(): WorkflowRunDao
+
+    abstract fun agentRunDao(): AgentRunDao
+
+    abstract fun workspaceDao(): WorkspaceDAO
+
+    abstract fun folderDao(): FolderDAO
+
+    abstract fun missionDao(): MissionDao
+
+    abstract fun runEventDao(): RunEventDao
+
+    abstract fun runCheckpointDao(): RunCheckpointDao
+}
+
+/**
+ * v32 → v33 auto-migration spec: drops the superseded `mission_events` table as part of
+ * generalising the workbench timeline into the unified [RunEventEntity] (`run_events`)
+ * journal. Room auto-creates `run_events` from the entity diff; this spec only authorises
+ * the destructive side (otherwise Room treats a removed table as an error). Co-located
+ * here rather than in the `migrations` package because it is a one-line annotation spec
+ * with no procedural logic, mirroring [Migration_8_9]'s form.
+ */
+@DeleteTable(tableName = "mission_events")
+class Migration_32_33 : AutoMigrationSpec
+
+object TokenUsageConverter {
+    @TypeConverter
+    fun fromTokenUsage(usage: TokenUsage?): String {
+        return JsonInstant.encodeToString(usage)
+    }
+
+    @TypeConverter
+    fun toTokenUsage(usage: String): TokenUsage? {
+        return JsonInstant.decodeFromString(usage)
+    }
+}

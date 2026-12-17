@@ -3,13 +3,13 @@ package me.rerere.common.http
 import java.util.Locale
 
 /**
- * 构建 Accept-Language 头值的实用类。
+ * Utility class for constructing Accept-Language header value.
  *
- * 主要特性：
- * 1) 支持 Android 和 JVM 环境的系统语言获取。
- * 2) 支持将 "zh-CN" 展开为 ["zh-CN", "zh"]（可配置）。
- * 3) 去重并按优先级降权生成 q 参数（IETF RFC 7231）。
- * 4) 结果形如： "zh-CN, zh;q=0.9, en-US;q=0.8, en;q=0.7"
+ * Main features:
+ * 1) Supports system language acquisition for Android and JVM environments.
+ * 2) Support expanding "zh-CN" to ["zh-CN", "zh"] (configurable).
+ * 3) Deduplication and down-weighting to generate q parameters according to priority (IETF RFC 7231).
+ * 4) The result is in the form: "zh-CN, zh;q=0.9, en-US;q=0.8, en;q=0.7"
  */
 class AcceptLanguageBuilder private constructor(
     private val localesInPreference: List<Locale>,
@@ -17,41 +17,41 @@ class AcceptLanguageBuilder private constructor(
 ) {
 
     data class Options(
-        /** 参与生成的语言标签最多个数（去重后再截断）。*/
+        /** The maximum number of language tags that can be generated (truncated after deduplication).*/
         val maxLanguages: Int = 6,
-        /** 从 1.0 起，每个后续条目的 q 递减步长（0 < step <= 1）。*/
+        /** Starting from 1.0, q decreases by step size for each subsequent entry (0 < step <= 1).*/
         val qStep: Double = 0.1,
-        /** q 的下限（包含）；若递减到更低则夹到该下限。*/
+        /** The lower limit of q (inclusive); if it decreases to a lower limit, it will be clamped to the lower limit.*/
         val minQ: Double = 0.1,
-        /** 是否为地区化语言添加“通用语言码”，如 "zh-CN" 追加 "zh"。*/
+        /** Whether to add a "universal language code" for regionalized languages, such as "zh-CN" appended with "zh".*/
         val includeGenericLanguage: Boolean = true,
-        /** 是否对标签去重（保持首次出现的顺序）。*/
+        /** Whether to deduplicate tags (keep the order of first appearance).*/
         val deduplicate: Boolean = true
     )
 
     companion object {
-        /** 直接从 JVM（桌面/服务器）系统环境创建。*/
+        /** Create directly from the JVM (desktop/server) system environment.*/
         fun fromJvmSystem(options: Options = Options()): AcceptLanguageBuilder {
             val primary = Locale.getDefault()
-            // JVM 通常只提供一个主 Locale；如果需要自定义列表，可自行传入 withLocales。
+            // JVM usually only provides one main Locale; if you need to customize the list, you can pass in withLocales yourself.
             return AcceptLanguageBuilder(listOf(primary), options)
         }
 
         /**
-         * 从 Android 系统环境创建。
-         * @param context 建议传入应用或当前上下文，以获取用户“应用内语言”/系统语言首选列表
+         * Created from Android system environment.
+         * @param context It is recommended to pass in the application or current context to obtain the user's "in-app language"/system language preferred list
          */
         fun fromAndroid(context: android.content.Context, options: Options = Options()): AcceptLanguageBuilder {
             val locales = systemLocalesAndroid(context)
             return AcceptLanguageBuilder(locales, options)
         }
 
-        /** 使用调用方自定义的 Locale 列表（按优先顺序）创建。*/
+        /** Created using the caller's custom Locale list (in order of precedence).*/
         fun withLocales(locales: List<Locale>, options: Options = Options()): AcceptLanguageBuilder {
             return AcceptLanguageBuilder(locales, options)
         }
 
-        // Android 的系统 Locale 列表获取
+        // Android system Locale list acquisition
         private fun systemLocalesAndroid(context: android.content.Context): List<Locale> {
             val cfg = context.resources.configuration
             return if (android.os.Build.VERSION.SDK_INT >= 24) {
@@ -64,9 +64,9 @@ class AcceptLanguageBuilder private constructor(
         }
     }
 
-    /** 生成最终的 Accept-Language 头值（不包含 "Accept-Language:" 前缀）。*/
+    /** Generates the final Accept-Language header value (without the "Accept-Language:" prefix).*/
     fun build(): String {
-        // 1) 先将 Locale 转成语言标签，并按需展开“通用语言码”
+        // 1) First convert Locale into language tag, and expand "Universal Language Code" as needed
         val tags = mutableListOf<String>()
         for (loc in localesInPreference) {
             val full = toLanguageTagCompat(loc)
@@ -78,13 +78,13 @@ class AcceptLanguageBuilder private constructor(
             }
         }
 
-        // 2) 去重（保持首次出现顺序）
+        // 2) Remove duplicates (keep the order of first appearance)
         val distinct = if (options.deduplicate) tags.distinct() else tags
 
-        // 3) 截断
+        // 3) Truncate
         val limited = distinct.take(options.maxLanguages.coerceAtLeast(1))
 
-        // 4) 赋予 q 值：第一个 1.0 不写 q，其余按步长递减到 minQ
+        // 4) Assign q value: Do not write q for the first 1.0, and decrease to minQ in steps for the rest.
         val parts = mutableListOf<String>()
         var q = 1.0
         for ((i, tag) in limited.withIndex()) {
@@ -99,10 +99,10 @@ class AcceptLanguageBuilder private constructor(
         return parts.joinToString(separator = ", ")
     }
 
-    // --- 辅助方法 ---
+    // --- Helper methods ---
 
     private fun toLanguageTagCompat(locale: Locale): String {
-        // JVM 7+ 提供 Locale#toLanguageTag；为安全起见仍保底手拼
+        // JVM 7+ provides Locale#toLanguageTag; for security reasons, it is still manual
         val tag = locale.toLanguageTag()
         if (tag.isNotBlank()) return tag
 
@@ -117,16 +117,16 @@ class AcceptLanguageBuilder private constructor(
         }
     }
 
-    /** 从 "zh-CN" 得到 "zh"；从 "en" 则返回 null（无更通用层级）。*/
+    /** From "zh-CN" returns "zh"; from "en" returns null (no more general level).*/
     private fun genericLanguageOf(tag: String): String? {
         val idx = tag.indexOf('-')
         if (idx <= 0) return null
         val head = tag.substring(0, idx)
-        // 忽略诸如 "zh-Hans-CN" 的更复杂情况，仅退一级即可
+        // Ignore more complex cases like "zh-Hans-CN" and just go back one level
         return if (head.isNotBlank()) head else null
     }
 
-    /** q 值格式：最多保留 3 位小数，去掉多余 0 与小数点。*/
+    /** q value format: retain up to 3 decimal places, remove excess 0 and decimal points.*/
     private fun formatQ(value: Double): String {
         val s = String.format(java.util.Locale.ROOT, "%.3f", value)
         return s.trimEnd('0').trimEnd('.')

@@ -179,7 +179,7 @@ private fun breakIndex(text: String, maxChars: Int): Int {
     if (minBreak < regionEnd) {
         val region = text.substring(minBreak, regionEnd)
         val rel = region.lastIndexOfAny(
-            charArrayOf('\n', '。', '.', '！', '!', '？', '?', '；', ';', ' '),
+            charArrayOf('\n', '.', '!', '?', ';', ' '),
         )
         if (rel >= 0) {
             val boundary = region[rel]

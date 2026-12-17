@@ -525,9 +525,13 @@ export const ChatMessage = React.memo(({
   onFork,
   onToolApproval,
 }: ChatMessageProps) => {
+  const { t } = useTranslation();
   const isUser = message.role === "USER";
   const hasMessageContent = message.parts.some(hasRenderablePart);
-  const showActions = isLastMessage ? !loading : hasMessageContent;
+  // The action bar of historical messages is closed by default (hover or click "⋮" to expand): more than a dozen messages on a screen each have a row of icons.
+  // While reading, your line of sight will be cut off repeatedly by these buttons. The last one is always open, it is just generated and most likely to be operated.
+  const [actionsPinned, setActionsPinned] = React.useState(false);
+  const showActions = isLastMessage ? !loading : hasMessageContent && actionsPinned;
   const citationUrlMap = React.useMemo(() => buildCitationUrlMap(message.parts), [message.parts]);
   const handleClickCitation = React.useCallback(
     (citationId: string) => {
@@ -540,7 +544,10 @@ export const ChatMessage = React.memo(({
 
   return (
     <div
-      className={cn("flex flex-col gap-4", isUser ? "items-end" : "items-start")}
+      className={cn(
+        "group/message flex flex-col gap-2",
+        isUser ? "items-end" : "items-start",
+      )}
       data-message-role={message.role.toLowerCase()}
       data-message-loading={loading || undefined}
     >
@@ -558,7 +565,12 @@ export const ChatMessage = React.memo(({
             data-message-bubble
             className={cn(
               "flex flex-col gap-2 text-sm",
-              isUser ? "max-w-[85%] rounded-lg bg-muted px-4 py-3" : "w-full",
+              // User messages are the only blocks with a background color. Use its own bit of celadon (secondary) instead of a gray base:
+              // The gray background is mixed with cards and code blocks on the screen, and it is difficult to distinguish which sentence he said.
+              // The rounded corners are asymmetrical - the corner towards the head is tightened, replacing a "tail" that takes up space.
+              isUser
+                ? "max-w-[85%] rounded-[18px] rounded-br-[6px] border border-primary/10 bg-secondary px-4 py-3 text-secondary-foreground"
+                : "w-full",
             )}
           >
             <MessageParts
@@ -571,20 +583,43 @@ export const ChatMessage = React.memo(({
         </div>
       </div>
 
-      {showActions && (
-        // Offset half the difference between the 24px button and its 14px icon.
-        <div data-message-actions className={isUser ? "-mr-1.25" : "-ml-1.25"}>
-          <ChatMessageActionsRow
-            node={node}
-            message={message}
-            loading={loading}
-            alignRight={isUser}
-            onEdit={onEdit}
-            onRegenerate={onRegenerate}
-            onSelectBranch={onSelectBranch}
-            onDelete={onDelete}
-            onFork={onFork}
-          />
+      {(showActions || (!isLastMessage && hasMessageContent)) && (
+        // Shift half a block to visually align the 24px button with the 14px icon.
+        <div
+          data-message-actions
+          className={cn(
+            "flex items-center gap-0.5 transition-opacity duration-150",
+            isUser ? "-mr-1.25 justify-end" : "-ml-1.25",
+            // When not expanded, it only appears when hovering/keyboard focus. Use the "⋮" on the right to manually expand the touch screen.
+            !showActions && "opacity-0 focus-within:opacity-100 group-hover/message:opacity-100",
+          )}
+        >
+          {showActions ? (
+            <ChatMessageActionsRow
+              node={node}
+              message={message}
+              loading={loading}
+              alignRight={isUser}
+              onEdit={onEdit}
+              onRegenerate={onRegenerate}
+              onSelectBranch={onSelectBranch}
+              onDelete={onDelete}
+              onFork={onFork}
+            />
+          ) : null}
+          {!isLastMessage && hasMessageContent && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={actionsPinned ? t("chat_message.hide_actions") : t("chat_message.show_actions")}
+              title={actionsPinned ? t("chat_message.hide_actions") : t("chat_message.show_actions")}
+              className="size-6 rounded-full text-muted-foreground/70 hover:text-foreground"
+              onClick={() => setActionsPinned((open) => !open)}
+            >
+              <Ellipsis className="size-3.5" />
+            </Button>
+          )}
         </div>
       )}
 

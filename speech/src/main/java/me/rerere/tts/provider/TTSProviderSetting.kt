@@ -164,7 +164,7 @@ sealed class TTSProviderSetting {
 
     @Serializable
     @SerialName("mimo")
-    // 默认值仅用于快捷起步 可在设置页任意修改
+    // The default value is only used for quick start and can be modified arbitrarily on the settings page.
     data class MiMo(
         override var id: Uuid = Uuid.random(),
         override var name: String = "MiMo TTS",
@@ -208,19 +208,19 @@ sealed class TTSProviderSetting {
     }
 
     /**
-     * 阶跃星辰 Step TTS (step-tts-mini / step-tts-vivid / stepaudio-2.5-tts)。
+     * Step TTS (step-tts-mini / step-tts-vivid / stepaudio-2.5-tts).
      *
-     * 与 Step ASR 共用同一个 baseUrl 与鉴权方式 (Authorization: Bearer sk-xxx),
-     * 走 OpenAI 兼容的 [POST /v1/audio/speech] 非流式接口, 服务端一次性返回完整音频
-     * 二进制 (默认 mp3, 也可选 wav/pcm/opus/flac)。客户端把整段音频包成一个 AudioChunk
-     * 发出, 由 TtsSynthesizer 统一收集后交给播放器。
+     * Share the same baseUrl and authentication method (Authorization: Bearer sk-xxx) with Step ASR,
+     * Use the OpenAI compatible [POST /v1/audio/speech] non-streaming interface, and the server returns the complete audio at once
+     * Binary (default mp3, also optional wav/pcm/opus/flac). The client packages the entire audio into an AudioChunk
+     * Issued, collected by TtsSynthesizer and handed to the player.
      *
-     * 仅 stepaudio-2.5-tts 模型支持 [instruction] 字段 (全局语境, ≤200 字符), 其它模型
-     * (step-tts-mini / step-tts-vivid / step-tts-2) 会忽略该字段, 留空时不下发。
+     * Only stepaudio-2.5-tts model supports [instruction] field (global context, ≤200 characters), other models
+     * (step-tts-mini / step-tts-vivid / step-tts-2) will ignore this field and will not deliver it if left blank.
      *
-     * 官方文档:
-     * - 模型总览: https://platform.stepfun.com/docs/zh/guides/models/stepaudio-2.5-tts
-     * - 开发指南: https://platform.stepfun.com/docs/zh/guides/developer/tts
+     *Official documentation:
+     * - Model overview: https://platform.stepfun.com/docs/zh/guides/models/stepaudio-2.5-tts
+     * - Development Guide: https://platform.stepfun.com/docs/zh/guides/developer/tts
      */
     @Serializable
     @SerialName("step")
@@ -231,17 +231,17 @@ sealed class TTSProviderSetting {
         val baseUrl: String = "https://api.stepfun.com",
         // step-tts-mini | step-tts-vivid | stepaudio-2.5-tts | step-tts-2
         val model: String = "step-tts-mini",
-        // 完整 voice-id 列表见开发指南; 默认值与官方 SDK 一致
+        // See the development guide for the complete voice-id list; the default value is consistent with the official SDK
         val voice: String = "elegantgentle-female",
-        // mp3 | wav | pcm | opus | flac; 注意 StepFun API 使用 camelCase 字段名
+        // mp3 | wav | pcm | opus | flac; Note that StepFun API uses camelCase field names
         val responseFormat: String = "mp3",
-        // 0.5 - 2.0, 1.0 为正常语速
+        // 0.5 - 2.0, 1.0 is normal speaking speed
         val speed: Float = 1.0f,
-        // 0.1 - 2.0, 1.0 为正常音量
+        // 0.1 - 2.0, 1.0 is normal volume
         val volume: Float = 1.0f,
         // 8000 | 16000 | 22050 | 24000
         val sampleRate: Int = 24000,
-        // 仅 stepaudio-2.5-tts 生效; ≤200 字符, 留空时不下发
+        // Only stepaudio-2.5-tts takes effect; ≤200 characters, will not be issued if left blank
         val instruction: String = "",
     ) : TTSProviderSetting() {
         override fun copyProvider(

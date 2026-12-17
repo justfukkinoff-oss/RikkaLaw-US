@@ -281,7 +281,7 @@ internal class ResponseApiStreamDecoder : StreamChunkDecoder {
             val ids = openReasoningIds.filter { it.startsWith("$itemId:reasoning:") }
             if (ids.isNotEmpty()) return ids.flatMap { endReasoning(it, metadata) }
 
-            // encrypted_content 可以在 summary 为空时单独出现，仍需物化 metadata-only reasoning part。
+            // encrypted_content can appear alone when summary is empty, and still needs to materialize the metadata-only reasoning part.
             val id = "$itemId:reasoning:metadata:0"
             return startReasoning(id, metadata, ReasoningType.REASONING_TEXT) + endReasoning(id, metadata)
         }

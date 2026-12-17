@@ -14,7 +14,7 @@ import me.rerere.ai.ui.ImageAspectRatio
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
- * MiniMax（海螺 Hailuo）video generation, on the vendor's **native** async task API.
+ * MiniMax (Hailuo) video generation, on the vendor's **native** async task API.
  *
  * MiniMax is configured as a plain OpenAI-compatible provider
  * (`https://api.minimaxi.com/v1`), whose base URL has no video route, so video goes straight to the

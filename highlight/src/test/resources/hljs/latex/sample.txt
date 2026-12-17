@@ -6,7 +6,7 @@
 \newcommand{\greet}[1]{Hello, #1!}
 
 \begin{document}
-\section{RikkaHub}
+\section{RikkaLaw}
 \label{sec:intro}
 
 \greet{Rikka}

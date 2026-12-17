@@ -151,8 +151,8 @@ class RootfsInstaller(
                         target.applyMode(header.mode)
                     }
 
-                    // LONG_NAME/LONG_LINK/PAX 已在上方 continue, 这里只有 OTHER 可达;
-                    // 数据区统一由下方的非 FILE skip 跳过, 这里再 skip 会双重跳过导致后续 header 错位
+                    // LONG_NAME/LONG_LINK/PAX is already above continue, only OTHER is reachable here;
+                    // The data area is uniformly skipped by the non-FILE skip below. Skipping here will double skip and cause subsequent header misalignment.
                     TarEntryType.LONG_NAME,
                     TarEntryType.LONG_LINK,
                     TarEntryType.PAX,
@@ -263,8 +263,8 @@ class RootfsInstaller(
         return result
     }
 
-    // 协程取消时调用方通过 runInterruptible 将取消转成线程中断, 这里在阻塞循环中检测并尽早退出,
-    // 避免离开页面后仍继续下载/解压并向已清空的 StateFlow 推送进度
+    // When the coroutine is canceled, the caller uses runInterruptible to convert the cancellation into a thread interruption. Here, it is detected in the blocking loop and exits as early as possible.
+    // Avoid continuing to download/decompress after leaving the page and push progress to the cleared StateFlow
     private fun checkInterrupted() {
         if (Thread.currentThread().isInterrupted) {
             throw InterruptedException("Rootfs install cancelled")
@@ -332,7 +332,7 @@ class RootfsInstaller(
         setExecutable(mode and 0b001_000_000 != 0, false)
     }
 
-    // 根目录条目 (如 Alpine minirootfs 开头的 "./") 规范化后为空串, 由调用方跳过
+    // Root directory entries (such as "./" at the beginning of Alpine minirootfs) are normalized to an empty string and are skipped by the caller
     private fun normalizeTarPath(path: String): String {
         require(!path.contains('\u0000')) { "Rootfs entry path contains invalid character" }
         val segments = path

@@ -164,7 +164,7 @@ jobs:
             echo "fast lane: -PskipLintVital"
             FLAGS="-PskipLintVital"
           fi
-          ./gradlew :app:assemblePure :app:testPureUnitTest :ai:testDebugUnitTest :workspace:testDebugUnitTest $FLAGS --stacktrace
+          ./gradlew :app:assemblePure :app:testPureUnitTest :ai:testDebugUnitTest :local-llm:testDebugUnitTest :llama-cpp:testDebugUnitTest :runtime:testDebugUnitTest :workspace:testDebugUnitTest $FLAGS --stacktrace
 
       - name: Show pure APK sizes
         run: ls -la app/build/outputs/apk/pure/*.apk || true
@@ -189,6 +189,18 @@ jobs:
           path: |
             app/build/reports/tests/
             ai/build/reports/tests/
+            local-llm/build/reports/tests/
+            llama-cpp/build/reports/tests/
+            runtime/build/reports/tests/
             workspace/build/reports/tests/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload Room schemas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: room-schemas
+          path: app/schemas/
           if-no-files-found: ignore
           retention-days: 14

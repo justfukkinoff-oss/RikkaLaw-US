@@ -15,17 +15,17 @@ class HttpException(
 fun JsonElement.parseErrorDetail(): HttpException {
     return when (this) {
         is JsonObject -> {
-            // 尝试获取常见的错误字段
+            // Try to get common error fields
             val errorFields = listOf("error", "detail", "message", "description")
 
-            // 查找第一个存在的错误字段
+            // Find the first existing error field
             val foundField = errorFields.firstOrNull { this[it] != null }
 
             if (foundField != null) {
-                // 递归解析找到的字段值
+                // Recursively parse found field values
                 this[foundField]!!.parseErrorDetail()
             } else {
-                // 如果没有找到任何错误字段，序列化整个对象
+                // If no error fields are found, serialize the entire object
                 HttpException(Json.encodeToString(JsonElement.serializer(), this))
             }
         }
@@ -34,13 +34,13 @@ fun JsonElement.parseErrorDetail(): HttpException {
             if (this.isEmpty()) {
                 HttpException("Unknown error: Empty JSON array")
             } else {
-                // 递归解析数组的第一个元素
+                // Recursively parse the first element of an array
                 this.first().parseErrorDetail()
             }
         }
 
         is JsonPrimitive -> {
-            // 对于基本类型，直接使用其内容 (covers JsonNull too — it's a JsonPrimitive subclass)
+            // For primitive types, use its contents directly (covers JsonNull too — it's a JsonPrimitive subclass)
             HttpException(this.jsonPrimitive.content)
         }
     }

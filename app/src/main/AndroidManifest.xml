@@ -19,7 +19,7 @@
   <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
   <!-- Android 17 (API 37) gates all local-network sockets behind this runtime
        permission. Required by SSH (LAN hosts) and the web server (LAN access);
-       the runtime check is centralized in RikkaHubApp / SshTool / the toggle UI
+       the runtime check is centralized in RikkaLawApp / SshTool / the toggle UI
        and short-circuits to "always granted" on older API levels where the
        permission doesn't exist. -->
   <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
@@ -64,7 +64,7 @@
        the archive tools need no manifest change (SAF is grant-driven; zip is pure JDK). -->
 
   <!-- Signature-protected permission exposed by the co-signed agent-keyboard IME. Granted
-       at install time because both apps are signed with the same key; lets RikkaHub bind
+       at install time because both apps are signed with the same key; lets RikkaLaw bind
        agent-keyboard's KeyboardApiService and drive the active text field over AIDL. -->
 
   <!-- Shizuku's documented setup: gates the pre-v11 (API 23) provider handshake path some
@@ -103,7 +103,7 @@
   </queries>
 
   <application
-    android:name=".RikkaHubApp"
+    android:name=".RikkaLawApp"
     android:largeHeap="true"
     android:allowBackup="true"
     android:appCategory="productivity"
@@ -113,7 +113,7 @@
     android:icon="@mipmap/ic_launcher"
     android:label="@string/app_name"
     android:supportsRtl="true"
-    android:theme="@style/Theme.Rikkahub"
+    android:theme="@style/Theme.Rikkalaw"
     android:usesCleartextTraffic="true"
     tools:targetApi="37">
     <!--
@@ -131,13 +131,13 @@
       android:name=".ui.activity.SafeModeActivity"
       android:exported="false"
       android:label="@string/title_activity_safe_mode"
-      android:theme="@style/Theme.Rikkahub" />
+      android:theme="@style/Theme.Rikkalaw" />
     <activity
       android:name=".RouteActivity"
       android:configChanges="keyboardHidden|orientation|screenSize|uiMode|screenLayout|smallestScreenSize|density"
       android:exported="true"
       android:importantForAutofill="noExcludeDescendants"
-      android:theme="@style/Theme.Rikkahub"
+      android:theme="@style/Theme.Rikkalaw"
       android:windowSoftInputMode="adjustResize">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
@@ -160,7 +160,7 @@
       </intent-filter>
 
       <intent-filter>
-        <action android:name="me.rerere.rikkahub.action.TRANSLATE" />
+        <action android:name="me.rerere.rikkalaw.action.TRANSLATE" />
         <category android:name="android.intent.category.DEFAULT" />
       </intent-filter>
 
@@ -179,7 +179,7 @@
 
         <data
           android:host="shortcut"
-          android:scheme="rikkahub" />
+          android:scheme="rikkalaw" />
       </intent-filter>
     </activity>
     <activity
@@ -195,7 +195,7 @@
         <data
           android:host="codex"
           android:path="/oauth"
-          android:scheme="rikkahub" />
+          android:scheme="rikkalaw" />
       </intent-filter>
     </activity>
     <activity
@@ -211,7 +211,7 @@
         <data
           android:host="gemini"
           android:path="/oauth"
-          android:scheme="rikkahub" />
+          android:scheme="rikkalaw" />
       </intent-filter>
     </activity>
     <activity
@@ -221,7 +221,7 @@
       android:name=".data.ai.tools.local.ToolHostActivity"
       android:exported="false"
       android:excludeFromRecents="true"
-      android:theme="@style/Theme.Rikkahub.ToolHost" />
+      android:theme="@style/Theme.Rikkalaw.ToolHost" />
 
     <!-- In-app Browser Activity. Hosts the WebView the LLM drives via the browser_*
          tools. INTERNET is already declared at the top of this manifest; nothing else
@@ -232,7 +232,7 @@
       android:exported="false"
       android:configChanges="screenSize|orientation|keyboardHidden"
       android:hardwareAccelerated="true"
-      android:theme="@style/Theme.Rikkahub" />
+      android:theme="@style/Theme.Rikkalaw" />
 
     <!-- Always-available quick-chat panel, opened by the floating ball. Translucent so whatever
          app the user is in stays visible behind the half-screen panel, and excluded from recents
@@ -240,7 +240,7 @@
          exempts it from the Android 14+ background activity-start restrictions.
          taskAffinity is deliberately NOT the package default: with the default affinity,
          FLAG_ACTIVITY_NEW_TASK folds this panel into the main app's task, so tapping the ball
-         yanked the whole RikkaHub task to the foreground instead of floating over the app the
+         yanked the whole RikkaLaw task to the foreground instead of floating over the app the
          user was actually in. A dedicated affinity gives the panel its own task, so it overlays
          the current app and dismissing it returns straight to it, with no task switch. -->
     <activity
@@ -248,8 +248,8 @@
       android:exported="false"
       android:excludeFromRecents="true"
       android:launchMode="singleTop"
-      android:taskAffinity="me.rerere.rikkahub.quickchat"
-      android:theme="@style/Theme.Rikkahub.QuickChat"
+      android:taskAffinity="me.rerere.rikkalaw.quickchat"
+      android:theme="@style/Theme.Rikkalaw.QuickChat"
       android:windowSoftInputMode="adjustResize" />
 
     <!-- Phase 13: External Automation Intent API. Exported activity that accepts
@@ -264,8 +264,8 @@
       android:noHistory="true"
       android:theme="@android:style/Theme.Translucent.NoTitleBar">
       <intent-filter>
-        <action android:name="me.rerere.rikkahub.RUN_TASK" />
-        <action android:name="me.rerere.rikkahub.RUN_CHAT" />
+        <action android:name="me.rerere.rikkalaw.RUN_TASK" />
+        <action android:name="me.rerere.rikkalaw.RUN_CHAT" />
         <category android:name="android.intent.category.DEFAULT" />
       </intent-filter>
     </activity>
@@ -276,9 +276,10 @@
          until the user explicitly opts in via Settings. -->
     <receiver
       android:name=".automation.ExternalAutomationReceiver"
-      android:exported="true">
+      android:exported="true"
+      android:permission="android.permission.DUMP">
       <intent-filter>
-        <action android:name="me.rerere.rikkahub.RUN_TASK" />
+        <action android:name="me.rerere.rikkalaw.RUN_TASK" />
       </intent-filter>
     </receiver>
 
@@ -355,6 +356,17 @@
       <property
         android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
         android:value="interactive chat generation and tool execution" />
+    </service>
+
+    <!-- Batch H - the resident front-end service while the task is running: covering "between rounds" does not generate a running window. -->
+    <service
+      android:name=".service.mission.MissionForegroundService"
+      android:exported="false"
+      android:foregroundServiceType="specialUse"
+      android:stopWithTask="false">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="keep an autonomous mission alive between execution rounds" />
     </service>
 
     <provider

@@ -7,6 +7,9 @@ import svgr from "vite-plugin-svgr";
 export default defineConfig({
   plugins: [tailwindcss(), reactRouter(), tsconfigPaths(), svgr()],
   server: {
+    // 0.0.0.0 + any Host: The development environment must run behind the container/preview domain name. Only localhost is accepted by default.
+    host: true,
+    allowedHosts: true,
     proxy: {
       "/api": {
         target: "http://localhost:8080",
