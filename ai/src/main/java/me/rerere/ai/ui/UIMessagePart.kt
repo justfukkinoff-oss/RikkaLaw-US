@@ -43,9 +43,9 @@ fun ToolApprovalState.canResumeToolExecution(): Boolean {
 }
 
 /**
- * 服务端工具调用的通用生命周期状态。
+ * Common life cycle states for server-side tool calls.
  *
- * Provider 返回的更细粒度状态应保存在 [UIMessagePart.ServerTool.metadata] 中，避免在通用层绑定具体协议。
+ * The more fine-grained state returned by the Provider should be saved in [UIMessagePart.ServerTool.metadata] to avoid binding specific protocols at a common layer.
  */
 @Serializable
 enum class ServerToolStatus {
@@ -160,10 +160,10 @@ sealed class UIMessagePart {
     ) : UIMessagePart()
 
     /**
-     * 由 Provider 在服务端执行的工具调用，例如网页搜索、文件检索或代码执行。
+     * Tool calls performed by the Provider on the server side, such as web search, file retrieval, or code execution.
      *
-     * 与 [Tool] 不同，此类型只追踪调用及结果，不参与客户端审批或执行流程。[input] 和 [output]
-     * 使用通用 JSON，以容纳不同 Provider、不同工具的协议结构；需要原样回传的 Provider 数据也应保留在其中。
+     * Unlike [Tool], this type only tracks calls and results and does not participate in the client approval or execution process. [input] and [output]
+     * Use common JSON to accommodate the protocol structures of different Providers and different tools; Provider data that needs to be returned as is should also be retained in it.
      */
     @Serializable
     @SerialName("server_tool")

@@ -45,16 +45,16 @@ private const val MAX_WEBSOCKET_QUEUE_BYTES = 100_000L
 private const val FINISH_TIMEOUT_MS = 10_000L
 
 /**
- * 阿里云百炼「实时语音识别」WebSocket 协议
- * (Qwen-Audio-3.x-ASR-Flash-Streaming / Fun-ASR-Realtime)。
+ * Alibaba Cloud Bailian "Real-time Speech Recognition" WebSocket Protocol
+ * (Qwen-Audio-3.x-ASR-Flash-Streaming / Fun-ASR-Realtime).
  *
- * 与 [DashScopeASRController] 的 OpenAI-Realtime 兼容协议不同：
- * - 端点固定为 `.../api-ws/v1/inference`
- * - 指令为 JSON 文本帧：run-task / continue-task / finish-task
- * - 音频为「裸 PCM 二进制帧」（无自定义头）
- * - 服务端事件：task-started / result-generated / task-finished / task-failed
+ * Different from [DashScopeASRController]'s OpenAI-Realtime compatible protocol:
+ * - The endpoint is fixed to `.../api-ws/v1/inference`
+ * - Instructions are JSON text frames: run-task / continue-task / finish-task
+ * - Audio is "bare PCM binary frame" (no custom header)
+ * - Server-side events: task-started / result-generated / task-finished / task-failed
  *
- * 文档：https://help.aliyun.com/zh/model-studio/fun-asr-realtime-websocket-api
+ * Document: https://help.aliyun.com/zh/model-studio/fun-asr-realtime-websocket-api
  */
 class DashScopeStreamingASRController(
     private val context: Context,

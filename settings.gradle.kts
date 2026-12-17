@@ -25,7 +25,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "rikkahub"
+rootProject.name = "rikkalaw"
 include(":app")
 include(":highlight")
 include(":ai")
@@ -34,6 +34,7 @@ include(":llama-cpp")
 include(":search")
 include(":speech")
 include(":common")
+include(":runtime")
 include(":document")
 include(":web")
 include(":material3")

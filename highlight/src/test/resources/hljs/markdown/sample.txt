@@ -1,4 +1,4 @@
-# RikkaHub
+# RikkaLaw
 
 A native **Android** LLM chat client, built with *Jetpack Compose*.
 

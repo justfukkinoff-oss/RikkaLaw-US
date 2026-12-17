@@ -21,16 +21,27 @@ plugins {
 // runs the full report locally.
 val skipLintVital = providers.gradleProperty("skipLintVital").isPresent
 
+val hasReleaseSigning: Boolean = rootProject.file("local.properties").let { f ->
+    if (!f.exists()) false
+    else Properties().apply { FileInputStream(f).use { load(it) } }.let { p ->
+        listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+            .all { !p.getProperty(it).isNullOrBlank() }
+    }
+}
+
 android {
-    namespace = "me.rerere.rikkahub"
+    namespace = "me.rerere.rikkalaw"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "excp.rikkahub"
+        applicationId = "excp.rikkalaw"
         minSdk = 26
         targetSdk = 37
         versionCode = 214
         versionName = "2.5.5-pure.3"
+        buildConfigField("String", "BRAND_NAME", "\"RikkaLaw\"")
+        buildConfigField("String", "BRAND_ID", "\"rikkalaw\"")
+        buildConfigField("boolean", "UPDATE_CHECK_ENABLED", "false")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -88,7 +99,9 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             optimization {
                 enable = true
             }
@@ -102,9 +115,9 @@ android {
             buildConfigField("String", "VERSION_CODE", "\"${android.defaultConfig.versionCode}\"")
             buildConfigField("String", "UPDATE_API_URL", "\"\"")
         }
-        // Shipping variant for RikkaHub Agent · Pure. Turns on the same
+        // Shipping variant for RikkaLaw Agent · Pure. Turns on the same
         // release-grade R8 + (AGP 9) optimized resource shrinking as `release`
-        // — the keep rules live in src/main/keepRules/rikkahub.keep — while
+        // — the keep rules live in src/main/keepRules/rikkalaw.keep — while
         // staying on the ".debug" applicationId so devices already running the
         // debug-signed build upgrade in place. It is built unsigned on purpose:
         // p2.keystore never leaves the VPS, which re-signs this APK with the
@@ -131,6 +144,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        resValues = true
         // agent-keyboard IPC (IKeyboardApi.aidl + EditorInfoBundle.aidl) and the Shizuku
         // user service (IShizukuUserService.aidl) both live in src/main/aidl.
         aidl = true
@@ -306,6 +320,7 @@ dependencies {
     // quickie (qrcode scanner)
     implementation(libs.quickie.bundled)
     implementation(libs.barcode.scanning)
+    implementation(libs.text.recognition.chinese)
     implementation(libs.androidx.camera.core)
 
     // Room
@@ -335,7 +350,7 @@ dependencies {
     implementation(libs.image.viewer)
 
     // JLatexMath
-    // https://github.com/rikkahub/jlatexmath-android
+    // https://github.com/rikkalaw/jlatexmath-android
     implementation(libs.jlatexmath)
     implementation(libs.jlatexmath.font.greek)
     implementation(libs.jlatexmath.font.cyrillic)
@@ -370,6 +385,7 @@ dependencies {
 
     // modules
     implementation(project(":ai"))
+    implementation(project(":runtime"))
     implementation(project(":local-llm"))
     implementation(project(":llama-cpp"))
     implementation(project(":web"))
@@ -398,6 +414,7 @@ dependencies {
 
     // tests
     testImplementation(libs.junit)
+    testImplementation(libs.json)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))

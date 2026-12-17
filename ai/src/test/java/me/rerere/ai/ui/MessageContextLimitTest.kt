@@ -30,7 +30,7 @@ class MessageContextLimitTest {
     }
 
     /**
-     * limit 过小时无法构造滞回, 但至少不能崩溃, 也不能把上下文清空
+     * If the limit is too small, hysteresis cannot be constructed, but at least it cannot crash and the context cannot be cleared.
      */
     @Test
     fun `limitContext with tiny limit should degrade gracefully`() {
@@ -58,7 +58,7 @@ class MessageContextLimitTest {
     }
 
     /**
-     * 核心性质: 同一级台阶内追加消息时截断起点必须保持不动, 否则请求前缀每轮都变, 提示词缓存必然失效
+     * Core properties: When appending messages at the same level, the truncation starting point must remain unchanged, otherwise the request prefix will change every round, and the prompt word cache will inevitably become invalid.
      */
     @Test
     fun `limitContext should keep the same start message while within one step`() {

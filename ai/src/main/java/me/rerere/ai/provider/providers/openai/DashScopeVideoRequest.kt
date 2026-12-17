@@ -10,7 +10,7 @@ import me.rerere.ai.provider.Model
 import me.rerere.ai.ui.ImageAspectRatio
 
 /**
- * DashScope (Aliyun Bailian) **text-to-video** on the provider's native API — the Wan (万相) family.
+ * DashScope (Aliyun Bailian) **text-to-video** on the provider's native API — the Wan family.
  *
  * Same story as [DashScopeImageRequest]: DashScope is configured as a plain OpenAI-compatible
  * provider (`https://dashscope.aliyuncs.com/compatible-mode/v1`), whose base URL has no video

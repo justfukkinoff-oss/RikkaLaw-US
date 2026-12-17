@@ -1,6 +1,6 @@
 # RikkaLaw-US — Legal Assistant Blueprint
 
-RikkaLaw-US adapts the [RikkaHub Agent · Pure](https://github.com/wuyhong715/rikkahub-agent-pure)
+RikkaLaw-US adapts the [RikkaLaw Agent · Pure](https://github.com/wuyhong715/rikkalaw-agent-pure)
 Android agent into a U.S. legal research and case-management assistant. This document maps
 each product requirement onto the base's existing (verified-in-code) capabilities and lists
 the deltas still to build.
@@ -17,7 +17,7 @@ The operating profile lives in [`skills/legal-assistant/SKILL.md`](../skills/leg
 
 | Requirement | Base capability (already in this codebase) | Delta |
 |---|---|---|
-| BYOK, OpenAI-style, model fetch | Multi-provider endpoints, model catalog sync, aliasing (upstream RikkaHub heritage) | — |
+| BYOK, OpenAI-style, model fetch | Multi-provider endpoints, model catalog sync, aliasing (upstream RikkaLaw heritage) | — |
 | Per-task model assignment | Settings model slots: chat, fast, memory, translate, OCR (`SettingModelPage.kt`) | Add + embedding and + verification slots once components need them |
 | Knowledge base / grounding | **Cold memory**: Markdown KB indexed on demand (`memory_index` / `memory_read` / `memory_write`) — nothing pinned in context until read | Per-matter folder convention enforced by the skill |
 | Memory layer | File-based memory + memory model slot, plus cold memory | — |
@@ -87,6 +87,6 @@ This mirrors the anti-hallucination goal of commercial citation checkers (the
 ## License
 
 Inherits AGPL-3.0 from the base lineage
-(rikkahub/rikkahub → ExTV/rikkahub-agent → wuyhong715/rikkahub-agent-pure → RikkaLaw-US).
+(rikkalaw/rikkalaw → ExTV/rikkalaw-agent → wuyhong715/rikkalaw-agent-pure → RikkaLaw-US).
 Not affiliated with or endorsed by any upstream project; see lineage in
 [README.md](../README.md#why-this-project).

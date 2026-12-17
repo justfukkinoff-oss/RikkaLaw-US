@@ -1,0 +1,120 @@
+package me.rerere.rikkalaw.data.ai.tools
+
+import android.util.Log
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import me.rerere.ai.core.Tool
+import me.rerere.ai.provider.BuiltInTools
+import me.rerere.ai.provider.Model
+import me.rerere.rikkalaw.data.ai.mcp.McpManager
+import me.rerere.rikkalaw.data.ai.ToolSurfaceResolver
+import me.rerere.rikkalaw.data.ai.toLoopMemory
+import me.rerere.rikkalaw.data.ai.mcp.McpTool
+import me.rerere.rikkalaw.data.datastore.Settings
+import me.rerere.rikkalaw.data.files.SkillManager
+import me.rerere.rikkalaw.data.model.Assistant
+import me.rerere.rikkalaw.data.repository.ConversationRepository
+import me.rerere.rikkalaw.data.repository.MemoryRepository
+import me.rerere.rikkalaw.data.repository.WorkspaceRepository
+import me.rerere.rikkalaw.runtime.tools.buildMemoryTools
+import me.rerere.workspace.WorkspaceShellStatus
+import kotlin.uuid.Uuid
+
+private const val TAG = "ChatToolFactory"
+
+internal fun shouldUseExternalWebSearch(assistant: Assistant, model: Model): Boolean {
+    return assistant.enableWebSearch && BuiltInTools.Search !in model.tools
+}
+
+class InvalidMcpServerNamesException(val names: List<String>) :
+    IllegalStateException("Invalid MCP server names: ${names.joinToString(", ")}")
+
+/** Creates the complete tool set for one generation run, including approval resumption. */
+class ChatToolFactory(
+    private val json: Json,
+    private val memoryRepository: MemoryRepository,
+    private val memoryWriteGate: me.rerere.rikkalaw.data.repository.MemoryWriteGate,
+    private val conversationRepository: ConversationRepository,
+    private val localTools: LocalTools,
+    private val mcpManager: McpManager,
+    private val skillManager: SkillManager,
+    private val workspaceRepository: WorkspaceRepository,
+    private val conversationIndex: me.rerere.rikkalaw.data.vector.ConversationIndexCoordinator,
+) {
+    suspend fun createTools(
+        settings: Settings,
+        assistant: Assistant,
+        model: Model,
+        workspaceCwd: String? = null,
+    ): List<Tool> = buildList {
+        if (assistant.enableMemory) {
+            val memoryAssistantId = if (assistant.useGlobalMemory) {
+                MemoryRepository.GLOBAL_MEMORY_ID
+            } else {
+                assistant.id.toString()
+            }
+            addAll(
+                buildMemoryTools(
+                    json = json,
+                    onCreation = { content, kind -> memoryWriteGate.create(memoryAssistantId, content, kind) },
+                    onUpdate = { id, content -> memoryRepository.updateContent(id, content, memoryAssistantId).toLoopMemory() },
+                    onDelete = { id -> memoryRepository.deleteMemory(id, memoryAssistantId) },
+                )
+            )
+        }
+        if (shouldUseExternalWebSearch(assistant, model)) {
+            addAll(createSearchTools(settings))
+        }
+        addAll(ToolSurfaceResolver.resolve(localTools, assistant, ToolSurfaceResolver.contextless))
+        if (assistant.enableRecentChatsReference) {
+            addAll(createConversationTools(conversationRepository, assistant.id, conversationIndex))
+        }
+        addAll(
+            createWorkspaceToolsForTurn(
+                primaryWorkspaceId = assistant.workspaceId?.toString(),
+                workspaceRepository = workspaceRepository,
+                cwd = workspaceCwd,
+                allWorkspaces = assistant.workspaceAll,
+            ),
+        )
+        if (assistant.enabledSkills.isNotEmpty()) {
+            addAll(
+                createSkillTools(
+                    enabledSkills = assistant.enabledSkills,
+                    allSkills = skillManager.listSkills(),
+                )
+            )
+        }
+
+        val mcpTools = validateMcpServerNames()
+        mcpTools.forEach { (serverId, serverName, tool) ->
+            add(
+                Tool(
+                    name = "mcp__${serverName}__${tool.name}",
+                    description = tool.description ?: "",
+                    parameters = { tool.inputSchema },
+                    needsApproval = { tool.needsApproval },
+                    execute = { mcpManager.callTool(serverId, tool.name, it.jsonObject) },
+                )
+            )
+        }
+    }
+
+    /**
+     * Validates that every enabled MCP server's name can form a valid `mcp__<name>__tool`
+     * surface, throwing [InvalidMcpServerNamesException] otherwise. Returns the available
+     * tools so callers that need them (like [createTools]) don't have to re-fetch them.
+     */
+    suspend fun validateMcpServerNames(): List<Triple<Uuid, String, McpTool>> {
+        val mcpTools = mcpManager.getAllAvailableTools()
+        val invalidNames = mcpTools
+            .map { it.second }
+            .distinct()
+            .filter { name -> name.isEmpty() || !name.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' } }
+        if (invalidNames.isNotEmpty()) {
+            throw InvalidMcpServerNamesException(invalidNames)
+        }
+        return mcpTools
+    }
+
+}

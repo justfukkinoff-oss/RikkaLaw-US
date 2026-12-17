@@ -12,7 +12,7 @@ import me.rerere.ai.ui.ImageAspectRatio
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
- * 智谱 BigModel（Z.AI）video generation — the CogVideoX / 清影 family — on the vendor's native
+ * Zhipu BigModel (Z.AI) video generation — the CogVideoX / Qingying family — on the vendor's native
  * **asynchronous** API.
  *
  * Zhipu is configured as an OpenAI-compatible provider (`https://open.bigmodel.cn/api/paas/v4`,

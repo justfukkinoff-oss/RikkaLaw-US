@@ -31,13 +31,13 @@ data class OAuthCallback(
 )
 
 /**
- * 临时 OAuth loopback 回调服务器。
+ * Temporary OAuth loopback callback server.
  *
- * 服务器只绑定 IPv4 回环地址；首个授权会话打开时启动，最后一个会话关闭时停止。
- * 同一实例可以承载多个并发授权，并通过 state 将回调路由到对应会话。
+ * The server only binds IPv4 loopback addresses; starts when the first authorized session is opened and stops when the last session is closed.
+ * The same instance can host multiple concurrent authorizations and route callbacks to the corresponding sessions through state.
  *
- * redirect URI 使用 localhost 而非 127.0.0.1：部分授权服务器前置的 WAF 会拦截请求体中
- * 带 IPv4 主机的 URL，导致动态客户端注册直接 403。
+ * Use localhost instead of 127.0.0.1 for redirect URI: WAF in front of some authorization servers will intercept the request body
+ * URLs with IPv4 hosts, resulting in a direct 403 for dynamic client registration.
  */
 class OAuthLoopbackCallbackServer(
     private val port: Int = 0,
@@ -58,7 +58,7 @@ class OAuthLoopbackCallbackServer(
     private var localizedContext: Context? = null
 
     init {
-        require(port in 0..65535) { "非法的 OAuth 回调端口: $port" }
+        require(port in 0..65535) { "Illegal OAuth callback port: $port" }
     }
 
     suspend fun openSession(expectedState: String): OAuthLoopbackCallbackSession {
@@ -66,9 +66,9 @@ class OAuthLoopbackCallbackServer(
     }
 
     /**
-     * 打开由前台服务保活的授权会话。
+     * Open an authorization session kept alive by the front-end service.
      *
-     * 应在应用仍处于用户可见状态时调用；返回时前台服务已经成功启动，可以安全打开浏览器。
+     * Should be called when the application is still visible to the user; when returning, the foreground service has been successfully started and the browser can be opened safely.
      */
     suspend fun openSession(
         context: Context,
@@ -81,12 +81,12 @@ class OAuthLoopbackCallbackServer(
         expectedState: String,
         foregroundServiceContext: Context?,
     ): OAuthLoopbackCallbackSession {
-        require(expectedState.isNotBlank()) { "OAuth state 不能为空" }
+        require(expectedState.isNotBlank()) { "OAuth state cannot be empty" }
         val registration = CallbackRegistration()
         return lifecycleMutex.withLock {
             foregroundServiceContext?.let { localizedContext = it }
             check(callbacks.putIfAbsent(expectedState, registration) == null) {
-                "OAuth state 已存在待处理的授权会话"
+                "OAuth state There is already a pending authorization session"
             }
             try {
                 val uri = ensureStarted()
@@ -96,7 +96,7 @@ class OAuthLoopbackCallbackServer(
                             context = foregroundServiceContext,
                             sessionId = expectedState,
                         )
-                    ) { "无法启动 OAuth 回调前台服务" }
+                    ) { "Unable to start OAuth callback front service" }
                 }
                 OAuthLoopbackCallbackSession(
                     redirectUri = uri,
@@ -218,10 +218,10 @@ class OAuthLoopbackCallbackServer(
 
     private fun String.requireValidCallbackPath(): String {
         require(startsWith('/') && !startsWith("//")) {
-            "OAuth callbackPath 必须是以单个 / 开头的绝对路径"
+            "OAuth callbackPath must be an absolute path starting with a single /"
         }
         require('?' !in this && '#' !in this) {
-            "OAuth callbackPath 不能包含 query 或 fragment"
+            "OAuth callbackPath cannot contain query or fragment"
         }
         return this
     }
@@ -241,7 +241,7 @@ class OAuthLoopbackCallbackServer(
         ),
         hint = localizedString(
             R.string.oauth_callback_success_hint,
-            "You can close this tab and return to RikkaHub.",
+            "You can close this tab and return to RikkaLaw.",
         ),
     )
 
@@ -255,7 +255,7 @@ class OAuthLoopbackCallbackServer(
         ),
         hint = localizedString(
             R.string.oauth_callback_error_hint,
-            "Close this tab and try again from RikkaHub.",
+            "Close this tab and try again from RikkaLaw.",
         ),
     )
 
@@ -272,7 +272,7 @@ class OAuthLoopbackCallbackServer(
         ),
         hint = localizedString(
             R.string.oauth_callback_invalid_hint,
-            "Return to RikkaHub and start the authorization again.",
+            "Return to RikkaLaw and start the authorization again.",
         ),
     )
 
@@ -289,7 +289,7 @@ class OAuthLoopbackCallbackServer(
         ),
         hint = localizedString(
             R.string.oauth_callback_handled_hint,
-            "You can safely close this tab and return to RikkaHub.",
+            "You can safely close this tab and return to RikkaLaw.",
         ),
     )
 
@@ -321,7 +321,7 @@ class OAuthLoopbackCallbackServer(
               <meta charset="utf-8">
               <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
               <meta name="color-scheme" content="light dark">
-              <title>$safeTitle · RikkaHub</title>
+              <title>$safeTitle · RikkaLaw</title>
               <style>
                 :root {
                   color-scheme: light dark;
@@ -410,7 +410,7 @@ class OAuthLoopbackCallbackServer(
             </head>
             <body class="$tone">
               <main role="status" aria-live="polite">
-                <p class="brand">RikkaHub</p>
+                <p class="brand">RikkaLaw</p>
                 <div class="status">
                   <div class="icon" aria-hidden="true">$symbol</div>
                   <h1>$safeTitle</h1>

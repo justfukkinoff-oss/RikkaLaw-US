@@ -1,23 +1,23 @@
-# 环境配置
+# Environment configuration
 
-## 准备环境
+## Prepare environment
 
-- 安装CMake
-- 安装NDK，并配置`ANDROID_NDK`环境变量
+- Install CMake
+- Install NDK and configure `ANDROID_NDK` environment variables
 
 ## git submodule
 
-在项目根目录执行以下命令初始化子模块：
+Execute the following command in the project root directory to initialize the submodule:
 
 ```bash
 git submodule update --init --recursive
 ```
 
-注意：必须在git仓库的根目录（`rikkahub/`）执行此命令，不是在 `src/main/cpp/mnn` 目录。
+Note: This command must be executed in the root directory of the git repository (`rikkalaw/`), not in the `src/main/cpp/mnn` directory.
 
-## 构建libMNN.so
+## Build libMNN.so
 
-进入 `src/main/cpp/mnn` 目录，执行以下命令：
+Enter the `src/main/cpp/mnn` directory and execute the following command:
 
 ```bash
 ./build.sh

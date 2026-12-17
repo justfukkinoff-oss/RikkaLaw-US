@@ -1,502 +1,502 @@
-# RikkaHub Agent 纯化版 · 二期工程（PHASE2）
+# RikkaLaw Agent purified version·Phase 2 project (PHASE2)
 
-> 立项：2026-10-02 ｜ 仓库：`wuyhong715/rikkahub-agent-pure`（公开，AGPL-3.0）
-> 一期（T-01~T-12）已全部完成并 squash 合并；唯一遗留 = **T-03 前缀缓存旧结论作废，待假代理复测**。
-
----
-
-## 0. 30 秒速览
-
-- **目标**：从"单个全能 agent"扩展到"**全能 / 混合 / 一父多子**"三种执行强度，且 token 账本要**准确到能管预算**。
-- **不做**：模式枚举二选一（已否决）；父必须薄工具面（已否决）；递归卫放宽（**已决策冻结** D11，见 §6 / P2-10 —— 待真实链式需求触发）。
-- **做法**：**正交旋钮 + 三套预设**；地基卡先把「工具面装配」和「助手解析」各收成**单点**，其余全在其上叠加。
-- **卡数**：二期 12 项 + 1 张收口清扫（P2-14）+ 1 张候选收口（P2-15）+ 验收修复批次（P2-16~P2-22）+ 后续卡（P2-23~P2-29）；**除 P2-10 冻结外全部收口**（P2-10 见 §4 / §6）。
-- **顺序**：`P2-11 → P2-01 → P2-02 → P2-04 → P2-06 → P2-05 → P2-07 → P2-08 → P2-12 → P2-13 → P2-14(收口清扫 ✅ `f518a65d`) → P2-15(§9.2 #7 信封 ✅ `e394e221`) → P2-16~P2-22(ACCEPT-FIX ✅) → P2-23~P2-25(D7/D10 ✅) → P2-26(D6 剩余 ✅) → P2-27(D3 ✅) → P2-28(D4 分组半 ✅) → P2-29(D5 残留 ✅) →(可选·已冻结) P2-10`
-  （P2-11 先做额外收益：顺手收掉一期 T-03 的假代理复测尾巴。）
-- ★ **现状（2026-10-04 · P2-29 后）**：**二期全部收口** —— 十二项 + ACCEPT-FIX 7 卡 + D7/D10/D6/D3 + **D4（分组半）/ D5（`mcp_update` 残留）** 均已合并，CI 全绿；**master＝`695778a3`，50 个 PR 全 merged，0 open PR / 0 open issue**。剩余＝**产品池**（D2 工作区 / D13 备份迁移 / D6 实时统计 / D4 是否再追「独立页」）+「**35 会话 vs 统计页总对话数 1**」待判；P2-10 **冻结**待触发。
+> Project establishment: 2026-10-02 | Warehouse: `wuyhong715/rikkalaw-agent-pure` (public, AGPL-3.0)
+> The first phase (T-01~T-12) has been completely completed and squashed and merged; the only legacy = **The old conclusion of T-03 prefix cache is invalid and will be retested by the fake agent**.
 
 ---
 
-## 1. 红线（沿用一期 + 二期新增）
+## 0. 30 second quick glance
 
-1. 新功能**默认关**；关闭时行为**逐字节不变**（默认路径 = 今天的 SOLO/全能路径）。
-2. **优先新增文件**，少动 `ChatService.kt` / `GenerationLoop.kt`。
-3. 不编造 API：改动前 `grep` 确认真实签名。
-4. 每卡一分支一 PR；**CI 全绿 + 单测通过**才算完。
-5. AGPL-3.0 开源。
-6. ★ 新增：**账本只存元数据**（tokens / 成本 / id），**不存消息内容**。
-7. ★ 新增：**未知 ≠ 0**（provider 未报告的字段一律 `null`，不得当 0 参与统计）。
-8. ★ 新增：预算超限时**回结构化信封**（模型可读），不静默失败。
+- **Goal**: Expand from "single all-powerful agent" to "**all-powerful/hybrid/one parent with multiple children**" three execution strengths, and the token ledger must be **accurate enough to manage the budget**.
+- **DO NOT DO**: Mode enumeration alternative (deprecated); parent must have thin toolface (deprecated); recursion guard relaxed (**decision frozen** D11, see §6/P2-10 - pending real chaining requirements).
+- **Method**: **Orthogonal knobs + three sets of presets**; the base card first collects **single points** from "Tool Surface Assembly" and "Assistant Analysis", and the rest are superimposed on it.
+- **Number of cards**: 12 items in the second phase + 1 closure cleaning (P2-14) + 1 candidate closure (P2-15) + acceptance repair batch (P2-16~P2-22) + follow-up cards (P2-23~P2-29); **All closures except P2-10 frozen** (P2-10 see §4 / §6).
+- **Sequence**: `P2-11 → P2-01 → P2-02 → P2-04 → P2-06 → P2-05 → P2-07 → P2-08 → P2-12 → P2-13 → P2-14(closing cleaning ✅ `f518a65d`) → P2-15(§9.2 #7 envelope ✅ `e394e221`) → P2-16~P2-22(ACCEPT-FIX ✅) → P2-23~P2-25(D7/D10 ✅) → P2-26(D6 remaining ✅) → P2-27(D3 ✅) → P2-28(D4 grouped half ✅) → P2-29(D5 remaining ✅) →(Optional·frozen) P2-10`
+  (P2-11 will make extra income first: conveniently collect the fake agent retest tail of the first phase of T-03.)
+- ★ **Current status (after 2026-10-04 · P2-29)**: **All the second phase has been closed** - twelve items + ACCEPT-FIX 7 cards + D7/D10/D6/D3 + **D4 (half group) / D5 (`mcp_update` residual)** have been merged, CI is all green; **master=`695778a3`, 50 PRs Fully merged, 0 open PR / 0 open issue**. Remaining = **Product Pool** (D2 workspace / D13 backup and migration / D6 real-time statistics / D4 whether to pursue "independent pages") + "**35 sessions vs total number of conversations on the statistics page 1**" to be judged; P2-10 **freeze** to be triggered.
 
 ---
 
-## 2. 已定决策（DECISIONS）
+## 1. Red line (continued from the first phase + added in the second phase)
 
-| # | 决策 | 来源 |
+1. New feature **off by default**; behavior when off is **byte-for-byte unchanged** (default path = today's SOLO/catch-all path).
+2. **Priority is given to new files** and less to `ChatService.kt` / `GenerationLoop.kt`.
+3. Don't make up the API: `grep` to confirm the real signature before making changes.
+4. Each card has one branch and one PR; **CI is all green + single test is passed** to be considered complete.
+5. AGPL-3.0 open source.
+6. ★ Newly added: **The ledger only stores metadata** (tokens/cost/id), **does not store message content**.
+7. ★ Newly added: **Unknown ≠ 0** (Fields not reported by the provider will always be `null`, and 0 shall not be included in statistics).
+8. ★ Newly added: **Return to structured envelope** (readable by model) when budget exceeds limit, no silent failure.
+
+---
+
+## 2. DECISIONS
+
+| # | decision making | source |
 |---|---|---|
-| D1 | 不做互斥模式枚举；用**正交旋钮 + 三套预设** | 用户否决 P2-03 |
-| D2 | 旋钮：父工具面 / 是否派子 / 子来源（名册·动态创建）/ 编排预算 / 保活 | 设计 |
-| D3 | 三套预设 = 全能跑到底 / 部分任务派发 / 一父多子并发，**可混用** | 用户 |
-| D4 | 专家**持久复用** + **独立命名空间**（workspace/记忆） | 用户 |
-| D5 | 两套"专家"概念**合并**：`SubAgentProfile`(DataStore) 迁入 Room 专家库 | 本轮 |
-| D6 | 专家用**新实体 `AgentDefinition`**（助手子集）+ "定义 → 合成 Assistant" 适配器 | 本轮 |
-| D7 | 权限：`subagent_create/update/delete` **需批准**；**使用**已有专家**免批准** | 本轮 |
-| D8 | 预算：每编排 token 上限**默认空 = 不限**；预设并发 3 / 子数 ≤8；每子 `max_trips`·`timeout` 保持现状 | 本轮 |
-| D9 | 命名空间：`/workspace/agents/<slug>/`；专家冷记忆 = 该目录下 `memory/`（复用 T-06 `coldMemoryDir` 字段） | 本轮 |
-| D10 | 父对专家库的写操作进 `agent_runs`（`kind=agent_def_write`）+ UI 变更历史 | 本轮 |
-| D11 | 递归卫**不动**（一层，全部编排经父中转）；P2-10 留待真实链式需求 | 本轮 |
-| D12 | 价格表：`设置 → 模型提供商 → 价格表`（按 model，含峰谷）+ **agent 注入入口**（ALWAYS_ASK + 审计 + 整表版本替换） | 本轮 |
-| D13 | 成本在写入 `UsageRecord` 时**冻结**（存 `priceVersionId` + `costMicro`）+ "按当前价重算"按钮 | 本轮 |
-| D14 | 导出：元数据 CSV 明细 + JSON 汇总，落 `/workspace/exports/`，支持 `since` 增量 | 本轮 |
-| D15 | 每日上限**后置**，本期不做 | 用户 |
+| D1 | No mutually exclusive mode enumeration; use **orthogonal knobs + three sets of presets** | User veto P2-03 |
+| D2 | Knob: Parent tool surface / Whether to send children / Child source (roster·dynamic creation) / Budget planning / Keep alive | design |
+| D3 | Three sets of presets = all-round running to the end / partial task dispatch / one parent and multiple children concurrently, **can be mixed** | user |
+| D4 | Expert **persistent reuse** + **independent namespace** (workspace/memory) | user |
+| D5 | Two sets of "expert" concepts are **merged**: `SubAgentProfile`(DataStore) is moved into the Room expert library | This round |
+| D6 | **New entity for experts `AgentDefinition`** (assistant subset) + "Definition → Synthesis Assistant" adapter | This round |
+| D7 | Permissions: `subagent_create/update/delete` **Approval required**; **Use** already has an expert **No need for approval** | This round |
+| D8 | Budget: upper limit of each orchestration token **default empty = no limit**; default concurrency 3 / number of children ≤8; each child `max_trips`·`timeout` maintains the status quo | This round |
+| D9 | Namespace: `/workspace/agents/<slug>/`; expert cold memory = `memory/` in this directory (reuse T-06 `coldMemoryDir` field) | This round |
+| D10 | The parent performs `agent_runs` (`kind=agent_def_write`) + UI change history for the write operation of the expert library | This round |
+| D11 | Recursive guard **does not move** (one level, all arrangements are transferred by the parent); P2-10 is reserved for real chain requirements | This round |
+| D12 | Price list: `Settings → Model provider → Price list` (by model, including peaks and valleys) + **agent injection entrance** (ALWAYS_ASK + audit + whole table version replacement) | This round |
+| D13 | Cost is **frozen** when written to `UsageRecord` (save `priceVersionId` + `costMicro`) + "Recalculate at current price" button | This round |
+| D14 | Export: metadata CSV details + JSON summary, fall into `/workspace/exports/`, support `since` increment | This round |
+| D15 | The daily upper limit is **post-fixed** and will not be used in this period. | user |
 
 ---
 
-## 3. 现状实核（开工依据）
+## 3. Current status verification (basis for starting construction)
 
-### 3.1 六个工具面装配点（P2-01 的收口清单）
+### 3.1 Six tool surface assembly points (closing list of P2-01)
 
-| # | 位置 | 路径 |
+| # | Location | path |
 |---|---|---|
-| 1 | `WorkflowEngine.kt:224` | workflow 动作路径 |
-| 2 | `CronJobWorker.kt:368` | cron 路径 |
+| 1 | `WorkflowEngine.kt:224` | workflow action path |
+| 2 | `CronJobWorker.kt:368` | cron path |
 | 3 | `ChatService.kt:1065` | fast-path router |
 | 4 | `ChatService.kt:1562` | rerun |
-| 5 | `ChatService.kt:1854` | 常规对话 |
-| 6 | `ChatToolFactory.kt:63` | 工具工厂 |
+| 5 | `ChatService.kt:1854` | regular conversation |
+| 6 | `ChatToolFactory.kt:63` | tool factory |
 
-⇒ 任何工具面语义变更都要改 6 处，否则**路径漂移**。P2-01 收成 **1 个 `resolveToolSurface(...)`**。
+⇒ Any change in tool surface semantics requires 6 changes, otherwise **path drift** will occur. P2-01 harvested **1 `resolveToolSurface(...)`**.
 
-### 3.2 已有单源真相（可直接复用，勿重建）
+### 3.2 Existing single-source truth (can be reused directly, do not rebuild)
 
-- `LocalTools.getTools()` **末尾唯一收口点**：`tools.map { if (ToolApprovalDefaults.requiresApproval(it.name)) it.copy(needsApproval = { true }) else it }` —— **逐工具过滤的天然挂点，一处生效**（P2-02 落这里）。
-- `ToolApprovalDefaults`：扁平工具名注册表，`ALWAYS_ASK` 132 项，**逐工具 key 直接用工具名**。
-- `LocalToolOption`：52 个分组（`@SerialName` 字符串键，55 处 `options.contains` 分支），已有 `LenientLocalToolListSerializer`（备份兼容先例）。
-- MCP 已按助手选择：`Assistant.mcpServers: Set<Uuid>`（`McpPicker.kt`）；助手默认 `localTools = listOf(LocalToolOption.TimeInfo)`。
-- `"能否派子"已是独立开关`：`LocalTools.kt:946` 门控 `LocalToolOption.SubAgents`；UI `AssistantLocalToolPage.kt:905`。
-  ⇒ **"全工具面 + 派子"（= 混合预设）今天零代码即可用。**
+- `LocalTools.getTools()` **The only closing point at the end**: `tools.map { if (ToolApprovalDefaults.requiresApproval(it.name)) it.copy(needsApproval = { true }) else it }` —— **Natural hanging point for tool-by-tool filtering, one place takes effect** (P2-02 falls here).
+- `ToolApprovalDefaults`: flat tool name registry, `ALWAYS_ASK` 132 items, **directly use the tool name per tool key**.
+- `LocalToolOption`: 52 groups (`@SerialName` string key, 55 `options.contains` branch), already has `LenientLocalToolListSerializer` (backup-compatible precedent).
+- MCP has been selected by assistant: `Assistant.mcpServers: Set<Uuid>` (`McpPicker.kt`); assistant defaults to `localTools = listOf(LocalToolOption.TimeInfo)`.
+- `"Can you send subs" is an independent switch`: `LocalTools.kt:946` Gate control `LocalToolOption.SubAgents`; UI `AssistantLocalToolPage.kt:905`.
+  ⇒ **"Full tool surface + pie" (= hybrid presets) available today with zero code. **
 
-### 3.3 子 agent 现状
+### 3.3 Current status of sub-agent
 
-- `SubAgentEngine.kt:426`：`Conversation.ofId(id = Uuid.random(), assistantId = parentAsstUuid, …)`
-  ⇒ 子会话**复用父助手**，继承父的**完整工具面** + 记忆/压缩策略。
-- `SubAgentProfile`（`SubAgentRun.kt:199`）：目前**只有 model + system prompt**（prompt 被 prepend 到 task 文本）。
-- 子 run 用量字段：`SubAgentRun.kt:34/35` `tokensIn` / `tokensOut`（默认 0）。
-- **递归卫**：`SubAgentEngine.dispatch` 注释原文 "…**v1 does not allow nested sub-agents.**"
-- 并发：全局 cap + `Assistant.maxConcurrentSubAgents`（默认 3，`:361` `coerceIn`）；`run_in_background=true` 真并行扇出可行。
-- ★ **G1 专家名册是真缺口**：`SubAgentTools.kt:103` 的 `agent` 参数描述是**写死静态串**，**不列 profile** ⇒ 父只有在**派发失败**时才知道合法名字。
+- `SubAgentEngine.kt:426`: `Conversation.ofId(id = Uuid.random(), assistantId = parentAsstUuid, …)`
+  ⇒ The child session **reuses the parent assistant** and inherits the parent's **complete tool surface** + memory/compression strategy.
+- `SubAgentProfile` (`SubAgentRun.kt:199`): Currently **only model + system prompt** (prompt is prepend to task text).
+- Subrun usage fields: `SubAgentRun.kt:34/35` `tokensIn` / `tokensOut` (default 0).
+- **Recursion Guard**: `SubAgentEngine.dispatch` Comment original text "…**v1 does not allow nested sub-agents.**"
+- Concurrency: global cap + `Assistant.maxConcurrentSubAgents` (default 3, `:361` `coerceIn`); `run_in_background=true` true parallel fanout is possible.
+- ★ **G1 expert roster is a real gap**: `SubAgentTools.kt:103`'s `agent` parameter description is **hard-coded static string**, **does not list profile** ⇒ The parent only knows the legal name when **dispatch fails**.
 
-### 3.4 统一 run 账本（Phase 24，已存在）
+### 3.4 Unified run ledger (Phase 24, already exists)
 
-- 包 `data/agentrun/`：`AgentRun.kt`（`id` / `kind` / `domainId` / `parentRunId: String?` / `status`）、`AgentRunRepository`、`AgentRunDao`、`AgentRunBootRecovery`。
-- `AgentRunBootRecovery`：跨 pillar 启动清扫（覆盖五条自治路径），把超 `AgentRunDefaults.STRANDED_THRESHOLD_MS` 未更新的行翻成 `AgentRunStatus.process_lost`，**只发一条聚合通知**，best-effort 不抛。
-- ⇒ **进程被杀 = 长任务丢失，只记账不续跑**（P2-08 保活的动机）。
+- Package `data/agentrun/`: `AgentRun.kt` (`id` / `kind` / `domainId` / `parentRunId: String?` / `status`), `AgentRunRepository`, `AgentRunDao`, `AgentRunBootRecovery`.
+- `AgentRunBootRecovery`: Start cleaning across pillars (covering five autonomous paths), convert unupdated lines exceeding `AgentRunDefaults.STRANDED_THRESHOLD_MS` into `AgentRunStatus.process_lost`, **only send one aggregation notification**, and best-effort is not thrown.
+- ⇒ **Process killed = long task lost, only accounting but no continuation** (P2-08 motivation to keep alive).
 
-### 3.5 ★ token 现状（P2-11 的落点，本轮新实核）
+### 3.5 ★Token status quo (P2-11 placement point, new verification in this round)
 
-- **AI 核心在独立模块 `ai/`**（非 app 模块）。
+- **AI core is in independent module `ai/`** (non-app module).
 - `ai/src/main/java/me/rerere/ai/core/Usage.kt` →
   ```kotlin
   data class TokenUsage(promptTokens=0, completionTokens=0, cachedTokens=0, totalTokens=0, cost: Double? = null)
-  fun TokenUsage?.merge(other: TokenUsage): TokenUsage   // ★ 语义有坑，见下
+  fun TokenUsage?.merge(other: TokenUsage): TokenUsage // ★ There are pitfalls in semantics, see below
   ```
-- **采集/聚合点**：
-  - provider 流式解码器产 `StreamChunk.Usage`（`ChatCompletionsStreamDecoder.kt:80` 解析 `payload["usage"]`；`GoogleStreamDecoder.kt:50`）
-  - **回合聚合点** = `ai/src/main/java/me/rerere/ai/ui/StreamChunkHandler.kt:338` → `usage = last().usage.merge(result.usage ?: TokenUsage())`
-- **已有单测**：`ai/src/test/.../ChatCompletionsUsageParsingTest.kt`、`ai/src/test/.../UsageTest.kt` ⇒ **P2-11 有现成测试落点**。
-- 持久化：`ui/.../message/ChatMessageNerdLine.kt:73-78` 渲染 footer；`MessageNodeDAO.kt:59` `cachedTokens: Long = 0`。
-- 统计页**已存在**：`ui/pages/stats/StatsPage.kt` / `StatsVM.kt`（含 `totalCachedTokens`、`stats_page_cache_hit_rate`）。
-- 估算侧：`ContextBudgetPlanner`（优先最近一次真实 usage，缺失才估算 —— 设计不错）；`CompactionTools.kt:18` 注释明写 `compact_context` 的数字 **not provider-reported usage**。
+- **Collection/aggregation point**:
+  - provider streaming decoder produces `StreamChunk.Usage` (`ChatCompletionsStreamDecoder.kt:80` parses `payload["usage"]`; `GoogleStreamDecoder.kt:50`)
+  - 
+- **Existing single tests**: `ai/src/test/.../ChatCompletionsUsageParsingTest.kt`, `ai/src/test/.../UsageTest.kt` ⇒ **P2-11 has ready-made test placement**.
+- Persistence: `ui/.../message/ChatMessageNerdLine.kt:73-78` rendering footer; `MessageNodeDAO.kt:59` `cachedTokens: Long = 0`.
+- The statistics page ** already exists **: `ui/pages/stats/StatsPage.kt` / `StatsVM.kt` (including `totalCachedTokens`, `stats_page_cache_hit_rate`).
+- Estimation side: `ContextBudgetPlanner` (give priority to the latest real usage, estimate if missing - good design); `CompactionTools.kt:18` comments clearly indicate that the number of `compact_context` is **not provider-reported usage**.
 
-### 3.6 ★ 已定位的四个准确性缺陷（P2-11 要修的）
+### 3.6 ★ Four accuracy defects that have been located (P2-11 needs to be repaired)
 
-| # | 缺陷 | 证据 |
+| # | defect | evidence |
 |---|---|---|
-| A1 | **`merge()` 语义**：`totalTokens = prompt + completion`（忽略 provider 报的 total）；`cachedTokens` 是**覆盖**不是累加；`>0` 才采纳 ⇒ "未报告"与"0"不可分 | `ai/core/Usage.kt` |
-| A2 | **`cachedTokens = 0` 双义**：未报告 = 0 = 真 miss ⇒ 污染命中率均值 | `Usage.kt` + `MessageNodeDAO.kt:59` |
-| A3 | **归属粒度 = 单条 assistant 消息 = 最后一次 API 调用** | `ChatMessageNerdLine.kt:78` |
-| A4 | **无用途分类**：主回合 / 工具续跑 / 压缩 / 标题 / 建议 / 记忆提取 / 子 agent / cron / workflow 混在一起（且辅助调用**大概率完全没记**） | `StreamChunkHandler` 无 purpose 参数 |
+| A1 | **`merge()` Semantics**: `totalTokens = prompt + completion` (ignoring the total reported by the provider); `cachedTokens` is **covered** not accumulated; `>0` is only adopted ⇒ "Not reported" and "0" are inseparable | `ai/core/Usage.kt` |
+| A2 | **`cachedTokens = 0` Ambiguous**: not reported = 0 = true miss ⇒ tainted hit rate mean | `Usage.kt` + `MessageNodeDAO.kt:59` |
+| A3 | **Attribution granularity = single assistant message = last API call** | `ChatMessageNerdLine.kt:78` |
+| A4 | **Unused classification**: main round/tool ​​continuation/compression/title/suggestion/memory extraction/sub-agent/cron/workflow mixed together (and auxiliary calls are most likely not remembered at all**) | `StreamChunkHandler` has no purpose parameter |
 
 ---
 
-## 4. 卡片
+## 4. card
 
-> 格式：**目标 / 现状 / 落点 / 红线 / 验收 / 单测**
+> Format: **Goal / Current Situation / Implementation Point / Red Line / Acceptance / Single Test**
 
-### P2-11 账本采集层（★ 第一张）
+### P2-11 Ledger collection layer (★ first picture)
 
-- **目标**：一次 API 往返 → 一条 `UsageRecord`；全路径覆盖；未知 ≠ 0；成本冻结。
-- **现状**：§3.5 / §3.6。
-- **落点**：
-  1. `ai/core/Usage.kt`：`cachedTokens: Int?`、新增 `missTokens`/`reasoningTokens`；**修正 `merge()`**（按 provider 语义，total 优先用 provider 值）。
-  2. `ai/ui/StreamChunkHandler.kt`：新增可选 `purpose` 参数（**默认值保证老路径不变**），在聚合点旁**单点上报**。
-  3. 新增 `app/.../data/usage/`：`UsageRecord.kt` / `UsageRecordDao.kt` / `UsageRecordRepository.kt`（Room 新表，索引 `ts` / `parentRunId` / `assistantId`）。
-  4. 价格表：`设置 → 模型提供商 → 价格表`（DataStore，按 model + 峰谷），`priceVersionId` + `costMicro` 冻结；**agent 注入工具**进 `ALWAYS_ASK` + 审计 + 整表替换。
-  5. 导出：`/workspace/exports/token-ledger-<date>.csv|json`。
-- **红线**：只写元数据；未报告字段 `null`；默认路径行为不变（新增参数有默认值）。
-- **验收**：跑一轮真实对话 → 表里出现 N 条记录（N = 实际往返数）；`compact_context` 的估算数**不被当作真实用量**；导出文件可读。
-- **单测**：扩 `UsageTest.kt`（merge 语义 + null 语义）；新增 `UsageRecordDaoTest`。
-- ★ **额外收益**：这套账就是 **T-03 假代理复测**的证据源（一次复测两用）。
+- **Goal**: One API round trip → one `UsageRecord`; full path coverage; unknown ≠ 0; cost freeze.
+- **Status quo**: §3.5 / §3.6.
+- **Placement**:
+  1. `ai/core/Usage.kt`: `cachedTokens: Int?`, add `missTokens`/`reasoningTokens`; **Correct `merge()`** (according to provider semantics, total takes precedence over provider value).
+  2. `ai/ui/StreamChunkHandler.kt`: Add optional `purpose` parameter (**default value ensures that the old path remains unchanged**), **single point reporting** next to the aggregation point.
+  3. Added `app/.../data/usage/`: `UsageRecord.kt` / `UsageRecordDao.kt` / `UsageRecordRepository.kt` (Room new table, index `ts` / `parentRunId` / `assistantId`).
+  4. Price list: `Settings → Model Provider → Price List` (DataStore, by model + peak valley), `priceVersionId` + `costMicro` frozen; **agent injection tool** into `ALWAYS_ASK` + audit + whole table replacement.
+  5. Export: `/workspace/exports/token-ledger-<date>.csv|json`.
+- **Red line**: Only metadata is written; fields `null` are not reported; the default path behavior remains unchanged (new parameters have default values).
+- **Acceptance**: Run a round of real dialogue → N records appear in the table (N = actual number of round trips); the estimated number of `compact_context` is not regarded as the actual usage**; the export file is readable.
+- **Single test**: Expand `UsageTest.kt` (merge semantics + null semantics); add `UsageRecordDaoTest`.
+- ★ **Additional income**: This set of accounts is the source of evidence for **T-03 fake agent retest** (one retest for two purposes).
 
-### P2-01 两个单点（纯重构，零行为变化）
+### P2-01 Two single points (pure refactoring, zero behavior changes)
 
-- **目标**：① 工具面装配 6 → 1；② 助手解析多 → 1。
-- **现状**：§3.1（六点）；助手解析分散在 `settings.getAssistantById(cid)` 各处。
-- **落点**：新增 `data/ai/ToolSurfaceResolver.kt`（唯一装配）+ `data/ai/AssistantResolver.kt`（唯一解析，支持后续"专家定义 → 合成 Assistant"）。
-- **红线**：**零行为变化**（先重构、后加能力）；每改一处跑一次单测。
-- **验收**：`grep` 证明 6 处调用全部改走单点；全量单测绿。
-- **单测**：新增 `ToolSurfaceResolverTest`（六种调用场景等价性）。
-- ★ **助手解析单点是 P2-04/P2-06 的前置**（专家定义要能被解析成"助手"给引擎用）。
+- **Goals**: ① Tool surface assembly 6 → 1; ② Assistant parsing more → 1.
+- **Status quo**: §3.1 (six points); assistant parsing is scattered throughout `settings.getAssistantById(cid)`.
+- **Implementation**: Added `data/ai/ToolSurfaceResolver.kt` (the only assembly) + `data/ai/AssistantResolver.kt` (the only resolution, supporting subsequent "Expert Definition → Synthesis Assistant").
+- **Red line**: **Zero behavior changes** (refactor first, then add capabilities); run a single test for each change.
+- **Acceptance**: `grep` proves that all 6 calls are changed to a single point; all single tests are green.
+- **Single test**: Added `ToolSurfaceResolverTest` (equivalence of six calling scenarios).
+- ★ **The single point of assistant parsing is the prefix of P2-04/P2-06** (expert definition must be able to be parsed into "assistant" for the engine to use).
 
-### P2-02 逐工具开关
+### P2-02 tool-by-tool switch
 
-- **目标**：`Assistant.disabledLocalTools: Set<String>`（**默认空 = 回退现状**）。
-- **落点**：`LocalTools.getTools()` 末尾**唯一收口点**（§3.2）→ 过滤 `disabledLocalTools`；UI 在 `AssistantLocalToolPage` 内逐项开关。
-- **红线**：空集时逐字节等价。
-- **验收**：关掉一个工具 → 模型看不见它（`tool_not_found`）；重开恢复。
-- **单测**：`LocalToolsFilterTest`。
+- **Target**: `Assistant.disabledLocalTools: Set<String>` (**default empty = fallback to status quo**).
+- **Placement**: **The only closing point** at the end of `LocalTools.getTools()` (§3.2) → Filter `disabledLocalTools`; UI switches item by item in `AssistantLocalToolPage`.
+- **Red line**: byte-by-byte equivalent when empty set.
+- **Acceptance**: Close a tool → the model cannot see it (`tool_not_found`); reopen it to restore it.
+- **Single test**: `LocalToolsFilterTest`.
 
-### P2-04 子 agent 独立工具库 + T-09 语义升级
+### P2-04 sub-agent independent tool library + T-09 semantic upgrade
 
-- **目标**：`SubAgentProfile`/`AgentDefinition` 带**自己的工具面**（可含父未启用的本地工具与 MCP）⇒ 从"子 ⊆ 父"升级为"**无头安全底线**"。
-- **现状**：`SubAgentEngine.kt:426` 子会话 = 父助手 ⇒ 面 = 父面（`ChatService.kt` 一处固定）。
-- **落点**：`SubAgentEngine` 解析"子要用的助手/定义"而非父助手；冻结逻辑改为**逐工具底线判定**（逐次确认类 + 隐私类 + UI 绑定类 = 谁都不可无人值守跑）。
-- **红线**：默认（未配独立面）时**行为 = 今天**。
-- **验收**：子 agent 能用父未启用的工具；被冻结类工具一律拒（信封可读）。
-- **单测**：`SubAgentSurfaceTest`。
+- **Target**: `SubAgentProfile`/`AgentDefinition` with **own tool surface** (can contain local tools and MCP that are not enabled by the parent) ⇒ Upgrade from "child ⊆ parent" to "**headless security bottom line**".
+- **Status quo**: `SubAgentEngine.kt:426` Child Session = Parent Assistant ⇒ Face = Parent Face (`ChatService.kt` fixed in one place).
+- **Point of Drop**: `SubAgentEngine` parses the "assistant/definition to be used by the child" instead of the parent assistant; the freezing logic is changed to **tool-by-tool bottom line determination** (sequential confirmation class + privacy class + UI binding class = no one can run unattended).
+- **Red line**: Default (no independent faces configured) when **behavior = today**.
+- **Acceptance**: Child agents can use tools that are not enabled by the parent; frozen tools will be rejected (the envelope is readable).
+- **Single test**: `SubAgentSurfaceTest`.
 
-### P2-06 专家定义（Room + 工具 + UI）
+### P2-06 Expert Definition (Room + Tool + UI)
 
-- **目标**：`AgentDefinition`（名字/描述/系统提示/模型/工具面/MCP/skills/命名空间/预算）持久化 + `subagent_create/update/list/delete` + 专家库 UI。
-- **落点**：新表 + DAO；工具进 `ALWAYS_ASK`（写入留审计，D10）；命名空间 `D9`；迁移 `SubAgentProfile`（D5）。
-- **红线**：不使用专家时零影响；**不写内容进账本**。
-- **验收**：父建一个专家 → 列表可见 → 派发成功；重启后仍在。
-- **单测**：`AgentDefinitionDaoTest` + 迁移测试。
+- **Goals**: `AgentDefinition` (name/description/sysprompt/model/toolface/MCP/skills/namespace/budget) persistence + `subagent_create/update/list/delete` + expert library UI.
+- **Placement**: New table + DAO; tool into `ALWAYS_ASK` (write to audit, D10); namespace `D9`; migrate `SubAgentProfile` (D5).
+- **Red line**: Zero impact when not using experts; **No content written into the ledger**.
+- **Acceptance**: Create an expert → the list is visible → the distribution is successful; it will still exist after restarting.
+- **Single test**: `AgentDefinitionDaoTest` + migration test.
 
-### P2-05 工具调色板（复活 T-03 机制）
+### P2-05 Tool Palette (Resurrection of T-03 Mechanism)
 
-- **目标**：接上 `ToolCatalogSource.LOCAL`（现生产未用），供"配专家"时搜索/浏览工具。
-- **落点**：`ToolCatalog.kt` LOCAL 源 + `ChatService.kt:1924` 旁路；配专家 UI。
-- **红线**：**不改**默认对话路径的目录行为。
-- **验收**：调色板能列出本地工具目录并带回 `source=LOCAL`。
+- **Goal**: Connect `ToolCatalogSource.LOCAL` (not used in current production) to provide search/browse tools for "experts".
+- **Drop point**: `ToolCatalog.kt` LOCAL source + `ChatService.kt:1924` bypass; equipped with expert UI.
+- **Red Line**: **Does not change** the directory behavior of the default conversation path.
+- **Acceptance**: Palette can list local tool directories and bring back `source=LOCAL`.
 
-### P2-07 预算设置
+### P2-07 Budget Settings
 
-- **目标**：每编排 token 上限（**默认空=不限**）+ 并发/子数（3/≤8）。
-- **落点**：助手级设置 + 专家级覆盖；读取口径 = `UsageRecord` 按 `parentRunId` 汇总。
-- **验收**：设置项持久化；超限可被 P2-13 读取。
+- **Target**: The upper limit of each orchestration token (**default empty = no limit**) + the number of concurrency/subscribers (3/≤8).
+- **Placement**: Assistant-level settings + expert-level coverage; read caliber = `UsageRecord` summarized by `parentRunId`.
+- **Acceptance**: The setting item is persistent; if it exceeds the limit, it can be read by P2-13.
 
-### P2-08 保活（编排期 FGS）
+### P2-08 Keep Alive (Scheduling Period FGS)
 
-- **目标**：有活跃子 run 时起前台服务，编排结束即撤。
-- **现状**：`AgentRunBootRecovery` 只能"记账不续跑"（§3.4）。
-- **红线**：无活跃 run 时**不起服务**（不能变成常驻）。
-- **验收**：编排期锁屏/切后台不中断；结束后通知消失。
+- **Goal**: Start the foreground service when there is an active child run, and stop it when the orchestration is completed.
+- **Current situation**: `AgentRunBootRecovery` can only "account but not continue" (§3.4).
+- **Red line**: **cannot service** when there is no active run (cannot become permanent).
+- **Acceptance**: During the arrangement period, the screen will be locked or switched to the background without interruption; the notification will disappear after the end.
 
-### P2-12 账本归属与展示
+### P2-12 Ledger ownership and display
 
-- **目标**：回合视图（**本回合 N 次调用 / 输入 X / 命中 Y，可展开逐次**）+ 编排树（父→子）+ StatsPage 扩成按助手/日/用途/模型；**估算 vs 真实显式标注**。
-- **落点**：`ChatMessageNerdLine.kt`（footer 升级）、`StatsPage/StatsVM`（扩展）、新编排树页。
-- **验收**：一次含工具的回合能显示全部调用；`compact_context` 的估算数标注为估算。
-- ★ **开工侦察发现 F1（阻断）⇒ 拆 4 子卡**（口径全 A，2026-10-03）：
-  - **P2-12a 采集补齐**（✅ 已合并）：流式调用此前**根本没进账本**（装饰器只覆写 `generateText`，而主回合默认 `streamOutput=true` 走 `streamText`）⇒ 不修则回合视图对真实对话恒为空。见下方完成记录。
-  - **P2-12b 回合视图**（✅ 已合并）：footer 升级 + 可展开逐次 + 估算 vs 真实标注。见下方完成记录。
-  - **P2-12c StatsPage 扩展**（按助手/日/用途/模型）（✅ 已合并）。见下方完成记录。
-  - **P2-12d 编排树页**（父→子；入口挂**统计页**）（✅ 已合并）。
-  - **归属键口径 = 时间窗（12b 实核后修订）**：窗口 = `[本节点 currentMessage.createdAt, 下一节点 currentMessage.createdAt)`（末节点开区间），并按 purpose 排除 `TITLE` / `SUGGESTION`。★原口径「`[createdAt, finishedAt]` 天然落窗」对流式**不成立**：流式记录在 `Finish` 块盖上 `finishedAt` **之后**才落库（收在那里会漏掉整条默认流式路径），而 `ChatService` 回合结束后 `launchAuxJob` 触发的标题/建议又落在同一段。故窗口收在下一节点 + 按用途过滤。零 schema / 零 UIMessage 改动。
+- **Target**: Round view (**N calls/inputs
+- **Destination**: `ChatMessageNerdLine.kt` (footer upgrade), `StatsPage/StatsVM` (extension), new layout tree page.
+- **Acceptance**: A round with tools can show all calls; the estimate of `compact_context` is marked as an estimate.
+- ★ **Reconnaissance started and found F1 (blocking) ⇒ 4 sub-cards removed** (caliber all A, 2026-10-03):
+  - **P2-12a collection completion** (✅ Merged): The streaming call was not entered into the ledger at all** (the decorator only overwrites `generateText`, and the main round defaults to `streamOutput=true` and uses `streamText`) ⇒ If not corrected, the round view will always be empty for the real dialogue. See completed record below.
+  - **P2-12b Round View** (✅ Merged): footer upgrade + expandable step-by-step + estimated vs true annotation. See completed record below.
+  - **P2-12c StatsPage Extension** (by helper/day/purpose/model) (✅ Merged). See completed record below.
+  - **P2-12d Arrangement tree page** (parent→child; entrance linked to **statistics page**) (✅ Merged).
+  - **Attribution key diameter = time window (revised after 12b verification)**: window = `[this node currentMessage.createdAt, next node currentMessage.createdAt)` (the end node opens the interval), and excludes `TITLE` / `SUGGESTION` according to purpose. ★The original caliber "`[createdAt, finishedAt]` natural window" convection type is not established**: the streaming record is placed in the library after `finishedAt` is covered by the `Finish` block (storing it there will miss the entire default streaming path), and after the `ChatService` round ends, the title/suggestion triggered by `launchAuxJob` falls in the same paragraph. Therefore, the window is closed at the next node + filtered by purpose. Zero schema / zero UIMessage changes.
 
-### P2-13 预算执行与 usage 回传
+### P2-13 Budget execution and usage return
 
-- **目标**：派发前查汇总 → 超限**拒派**（结构化信封）；子跑完把 **usage 摘要回传父的 tool 结果**。
-- **落点**：`SubAgentTools` / `SubAgentEngine`。
-- **红线**：无预算配置时零影响。
-- **验收**：设小额度 → 第二次派发被拒且模型能读懂原因。
-- ✅ **已合并**（2026-10-03，PR **#34** / squash `217df6b7`）。口径（用户 ask_user 全 A）：
-  ① used ＝ 会话级累计（`usage_records.parent_run_id = 父会话id`，复用 `tokensForParentRun`，**零 DAO 改动**）；
-  ② 信封复用 `error` + `detail`（`budget_exceeded`，与既有限流信封同形）；
-  ③ 回传字段＝`tokens_in` / `tokens_out`（回填死字段）+ `calls`；
-  ④ 后台 run 的唤醒消息也带一行 usage 摘要。见文末完成记录。
+- **Target**: Check the summary before dispatching → **Reject dispatch** if it exceeds the limit (structured envelope); after the child runs, the **usage summary will be returned to the parent's tool result**.
+- **Drop point**: `SubAgentTools` / `SubAgentEngine`.
+- **Red Line**: Zero impact when configured without budget.
+- **Acceptance**: Set a small amount → the second distribution is rejected and the model can understand the reason.
+- ✅ **MERGED** (2026-10-03, PR **#34** / squash `217df6b7`). Caliber (user ask_user all A):
+  ① used = session-level accumulation (`usage_records.parent_run_id = parent session id`, reuse `tokensForParentRun`, **zero DAO changes**);
+  ② Envelope reuse `error` + `detail` (`budget_exceeded`, the same shape as the existing flow-limited envelope);
+  ③ Return fields = `tokens_in` / `tokens_out` (backfill dead fields) + `calls`;
+  ④ The wake-up message of the background run also carries a one-line usage summary. See the end of the article to complete the record.
 
-### P2-14 遗留清单清扫（代码类）
+### P2-14 Cleaning the legacy list (code category)
 
-- **目标**：清掉 §9 里**能在代码侧收口**的四条（其余为装机实测，另计）。
-- **落点**：`SubAgentEngine`（14a 取消竞态兜底 / 14c 闸门显式化）、`SubAgentTools` + 新 `SubAgentRunEncoder`（14b）、`OrchestrationTree` + `StatsVM` / `StatsPage`（14d）。
-- **红线**：无预算配置时零影响；不改 DAO（账本测试替身零改动）；`OrchestrationBudget` 本身不动。
-- **验收**：取消竞态不再留非终态 registry 条目；`subagent_list` 与 `subagent_get` 的用量字段一致；有上限但无会话根的派发留 warn；统计页编排树显示「已用 / 预算 / 剩余」。
-- ✅ **已合并**（2026-10-03，PR **#35** / squash `f518a65d`）。见文末完成记录。
+- **Goal**: Clear out the four items in §9 that **can be closed on the code side** (the rest are installed and tested, and are included separately).
+- **Placement**: `SubAgentEngine` (14a cancels race cover / 14c gate explicit), `SubAgentTools` + new `SubAgentRunEncoder` (14b), `OrchestrationTree` + `StatsVM` / `StatsPage` (14d).
+- **Red line**: Zero impact when there is no budget configuration; no changes to DAO (zero changes to the ledger test stand-in); `OrchestrationBudget` itself does not change.
+- **Acceptance**: Cancel the race condition and no longer leave non-final registry entries; the usage fields of `subagent_list` and `subagent_get` are consistent; the distribution with an upper limit but no session root is left with a warn; the arrangement tree of the statistics page displays "used/budget/remaining".
+- ✅ **MERGED** (2026-10-03, PR **#35** / squash `f518a65d`). See the end of the article to complete the record.
 
-### P2-15 §9.2 #7 后半条 —— 剩余额度进派发信封（候选收口）
+### P2-15 §9.2 #7 The second half - the remaining balance will be sent to the distribution envelope (candidate closing)
 
-- **目标**：让**父模型**在每次派发的信封里读到编排预算的**剩余额度**，从而提前自我节流（此前只能撞墙后从拒绝原因读到）。
-- **落点**：`SubAgentEngine`（`checkOrchestrationBudget` 返回 `BudgetGate(refusal, remaining)`；`DispatchResult.Ok` 增 `budgetRemaining`）、`SubAgentTools`（把 headroom 交给编码器）、`SubAgentRunEncoder`（`encodeRun` 增可选参数 + 条件键）。
-- **口径**：`remaining = 上限 − 派发时刻已花`，**本次 run 尚未计入**（与闸门 pre-flight 契约 D8 一致）；**无上限 ⇒ 不加键**（逐字节不变）；`0` 照常上报。
-- **不收口**：拒绝信封（那里 remaining 恒 0）、`subagent_get` / `subagent_list`（registry 不带上限）。
-- **验收**：无预算配置时派发信封与 P2-14 逐字节一致；配了上限后，派发返回体含 `budget_remaining` 且等于「上限 − 已花」。
-- ✅ **已合并**（2026-10-03，PR **#36** / squash `e394e221`）。见文末完成记录。
+- **Goal**: Let the **parent model** read the **remaining amount** of the planning budget in the envelope of each distribution, thereby self-throttling in advance (previously, it could only be read from the rejection reason after hitting a wall).
+- **Placement**: `SubAgentEngine` (`checkOrchestrationBudget` returns `BudgetGate(refusal, remaining)`; `DispatchResult.Ok` adds `budgetRemaining`), `SubAgentTools` (gives headroom to the encoder), `SubAgentRunEncoder` (`encodeRun` adds optional parameters + condition keys).
+- **Caliber**: `remaining = upper limit − distribution time has been spent`, **this run has not been counted yet** (consistent with the gate pre-flight contract D8); **no upper limit ⇒ no key** (unchanged byte by byte); `0` is reported as usual.
+- **No closing**: Reject envelope (where remaining is always 0), `subagent_get` / `subagent_list` (registry has no upper limit).
+- **Acceptance**: When there is no budget configuration, the distribution envelope is consistent with P2-14 byte by byte; after the upper limit is configured, the distribution return body contains `budget_remaining` and is equal to "upper limit - spent".
+- ✅ **MERGED** (2026-10-03, PR **#36** / squash `e394e221`). See the end of the article to complete the record.
 
-### P2-10（可选，**已决策冻结**）递归卫放宽
+### P2-10 (optional, **decision frozen**) recursive guard relaxation
 
-- 深度上限 + 每层预算，仅当需要"专家链式接力"。**本期不做**（D11）。
-- ★ **2026-10-03 复核结论：现阶段无需求 ⇒ 冻结为「待触发项」**（非遗留缺陷，不进收口清单）。
-  - 依据：三种预设（全能 / 混合 / 一父多子）**全是一层结构**；§3.2 已实核「全工具面 + 派子」零代码可用，父**串行派发两次**即可替代嵌套。
-  - 成本被低估：不是加 `depth` 参数 —— 连带 **预算归属**（P2-13 会话级累计口径）/ **取消传播**（`executionJob` 只传一层）/ **并发上限**（扁平计数）/ **账本归因**（`parentRunId` 单链→树）四处重做，且正好压在 §9.2 已知限制上。
-  - **触发条件**（满足任一才开卡）：① 装机实测全过，且真实使用中反复出现「父必须转包、且父自身代劳不了」；② P2-13 预算闸与账本归属口径已装机验证稳定。
+- Depth cap + budget per tier, only if "expert chain relay" is required. **Not available in this period** (D11).
+- ★ **2026-10-03 Review conclusion: There is no demand at this stage ⇒ Freeze as "items to be triggered"** (non-remaining defects, not included in the closing list).
+  - Basis: The three defaults (all-purpose/hybrid/one parent and multiple children) are all one-layer structures**; §3.2 has verified that "full tool surface + dispatch" zero code is available, and the parent **serial dispatch twice** can replace nesting.
+  - The cost is underestimated: instead of adding the `depth` parameter - together with **budget attribution** (P2-13 session-level cumulative caliber) / **cancel propagation** (`executionJob` only passes one level) / **concurrency upper limit** (flat count) / **ledger attribution** (`parentRunId` single chain → tree) is redone everywhere, and it is exactly on the known limit of §9.2.
+  - **Trigger conditions** (Card is opened only when any one of them is met): ① The actual installation test has been passed, and "the parent must subcontract, and the parent cannot do it himself" repeatedly appears in actual use; ② The P2-13 budget gate and account book ownership caliber has been installed and verified to be stable.
 
 ---
 
-## 5. 依赖图
+## 5. dependency graph
 
 ```
-P2-11(账) ─┬─────────────→ P2-12(展示) ──→ P2-13(执行)
-           └→ (顺带) T-03 假代理复测
-P2-01(两单点) ─┬→ P2-02(逐工具开关)
-               ├→ P2-04(子独立面)  ← 需 P2-01 的"助手解析单点"
-               └→ P2-06(专家定义)  ← 需 P2-01 的"助手解析单点"
-P2-06 → P2-07(预算) → P2-08(保活)
-P2-05(调色板) 服务于 P2-06 的 UI
+P2-11 (Account) ─┬─────────────→ P2-12 (Display) ──→ P2-13 (Execution)
+           └→ (By the way) T-03 Fake agent retest
+P2-01 (two single points) ─┬→ P2-02 (tool-by-tool switch)
+               ├→ P2-04 (sub-independent surface) ← Requires "Assistant Analysis Single Point" of P2-01
+               └→ P2-06 (Expert Definition) ← Requires "Assistant Analysis Single Point" of P2-01
+P2-06 → P2-07 (budget) → P2-08 (keep alive)
+P2-05 (palette) serves the UI of P2-06
 ```
 
 ---
 
-## 6. 待决（后置，不在本期）
+## 6. Pending (postponed, not in this issue)
 
-> ★ 二期收口后的完整遗留清单（装机验收 / 已知限制 / 走查疑点）见 **§9**。
+> ★ For the complete list of remaining items after the second phase is closed (installation acceptance/known limitations/suspicious points during walkthrough), please see **§9**.
 
-1. 每日上限（D15 后置）。
-2. 递归卫放宽 / 专家链式接力 —— ★ **已冻结（D11，2026-10-03 复核）**，待触发；触发条件见 §4 P2-10 段。
-3. "本次对话临时覆盖预设"（不做）。
-4. T-02 失败路径实测。
-5. skill-tester / external-automation 两条路径实测（按"同一咽喉点"记账）。
-
----
-
-## 7. 关键路径速查
-
-- 仓库：`wuyhong715/rikkahub-agent-pure`；master = `f518a65deabb0666d35412127cee1e9ef8b418c3`（P2-14 合并后）
-- 容器工作副本：`/tmp/pure-t01`（`/workspace/vps.sh 'cd /tmp/pure-t01 && …'`）
-- 模块：`app/`（UI·服务·数据）+ **`ai/`（AI 核心：provider / StreamingChunk / Usage）**
-- 一期文档：`/workspace/rikkahub-pure/`（HANDOFF.md / PLAN.md / PROJECT.md / TASKS.md / TASK_PLAN.md）
-- 本期本文档 = `PHASE2.md`
+1. Daily cap (D15 post-fix).
+2. Recursive Guard Relaxation/Expert Chain Relay - ★ **frozen (D11, reviewed on 2026-10-03)**, to be triggered; see §4 P2-10 for triggering conditions.
+3. "This conversation temporarily overwrites the default" (don't do it).
+4. T-02 failed path actual measurement.
+5. skill-tester / external-automation Actual measurement of two paths (according to "same throat point" accounting).
 
 ---
 
-## 8. 进度
+## 7. Critical Path Quick Check
 
-| 卡 | 状态 | 证据 |
+- Warehouse: `wuyhong715/rikkalaw-agent-pure`; master = `f518a65deabb0666d35412127cee1e9ef8b418c3` (after P2-14 merge)
+- Container working copy: `/tmp/pure-t01` (`/workspace/vps.sh 'cd /tmp/pure-t01 && …'')
+- Module: `app/` (UI·Service·Data) + **`ai/` (AI Core: provider/StreamingChunk/Usage)**
+- First issue documents: `/workspace/rikkalaw-pure/` (HANDOFF.md/PLAN.md/PROJECT.md/TASKS.md/TASK_PLAN.md)
+- This document in this issue = `PHASE2.md`
+
+---
+
+## 8. schedule
+
+| Card | state | evidence |
 |---|---|---|
-| **P2-11a** TokenUsage 语义修正 + provider 补齐 | ✅ **已合并** | PR **#13**，squash `d11fb4a1`，CI 绿（assembleDebug + unit tests） |
-| **P2-11b** 全 provider 来源字段补齐（8 个生产者） | ✅ **已合并** | PR **#14**，squash `2ff65d11`，CI 绿 |
-| **P2-11c** 用量账本存储层（Room 新表 + 保留期清扫） | ✅ **已合并** | PR **#15**，squash `9445f178`（★ 独立库文件 `usage_ledger.db`，不并入 AppDatabase） |
-| **P2-11c2** 采集单点接线（provider 解析点 + purpose 上下文） | ✅ **已合并** | PR **#16**，squash `147195f9` |
-| **P2-11d-1** 成本计算 + **写入时冻结**（价目模型 + 峰谷窗口） | ✅ **已合并** | PR **#17**，squash `b1a87761` |
-| **P2-11d-2** 账本导出 CSV/JSON（`usage_export` 工具组，默认关） | ✅ **已合并** | PR **#18**，squash `31aa2fd0` |
-| **P2-11d-3** 价格表注入入口（`usage_get_prices` / `usage_set_prices` 整表替换 + 审计） | ✅ **已合并** | PR **#19**，squash `f8145014` |
-| **P2-11d-4** 设置页价目 UI（模型表单第 4 个 tab「价格」） | ✅ **已合并** | PR **#20**，squash `51f56908` |
-| **P2-01** 工具面 6→1 + 助手解析单点 | ✅ **已合并** | PR **#21**，squash `7a76c2c8`，**CI 首轮即绿**（1996 tests / 0 failures，含 17 个新单测） |
-| **P2-02** 逐工具开关（`Assistant.disabledLocalTools`） | ✅ **已合并** | PR **#22**，squash `4e68d9b6`，**CI 首轮即绿**（2004 tests / 0 failures，含 8 个新单测） |
-| **P2-04** 子 agent 独立工具面 + 无头底线（T-09 语义升级） | ✅ **已合并** | PR **#23**，squash `0526e975`，**CI 首轮即绿**（2018 tests / 0 failures，含 `SubAgentSurfaceTest` 26 例） |
-| **P2-06a** 专家定义数据层（`AgentDefinition` 库 + 解析器 + 合成器） | ✅ **已合并** | PR **#24**，squash `b0fc4972`，**CI 首轮即绿**（2055 tests / 0 failures，含 37 个新单测） |
-| **P2-06b** 切换真相源（废弃 `Settings.subAgents`）+ 专家写工具（`subagent_create/update/delete`） | ✅ **已合并** | PR **#25**，squash `81b8ad8c`，**CI 首轮双 run 全绿**（**2060 tests / 0 failures / 0 skipped**，2055 → +5；本地 harness `OK (45 tests)`） |
-| **P2-06c** 专家库 UI 完整化（工具面 / MCP / skills / 命名空间选择器 + D9 UI 接线） | ✅ **已合并** | PR **#26**，squash `7b723fca`，**CI 首轮双 run 全绿**（**2088 tests / 0 failures / 0 skipped**，2060 → +28；本地 harness `OK (28 tests)`） |
-| **P2-05** 工具调色板（接上 `ToolCatalogSource.LOCAL`） | ✅ **已合并** | PR **#27**，squash `c4d69b74`，**CI 首轮双 run 全绿**（**2103 tests / 0 failures / 0 skipped**，2088 → +15；本地 harness `OK (40 tests)`，含 `ToolCatalogTest` 回归） |
-| **P2-07** 预算设置（助手级每编排 token 上限 + 专家覆盖 + 并发 UI） | ✅ **已合并** | PR **#28**，squash `e2aacb1e`，**CI 双 run 全绿**（**2118 tests / 0 failures / 0 skipped**，2103 → +15；本地 harness `OK (15 tests)`） |
-| **P2-08** 编排期保活（子 run 全程持有 FGS） | ✅ **已合并** | PR **#29**，squash `6cb3559b`，**CI 三 run 全绿**（push `37091194979` + PR `37091205626` + master `37091872218`；**2124 tests / 0 failures / 0 skipped**，2118 → +6；本地 harness `OK (8 tests)`） |
-| **P2-12a** 流式采集补齐（F1：`streamText` 进账本 + 流式点包 context） | ✅ **已合并** | PR **#30**，squash `10cd571f`，**CI 三 run 全绿**（push `37093470273` + PR `37093477515` + master `37094247629`；**2129 tests / 0 failures / 0 skipped**，2124 → +5；本地 harness `OK (5 tests)`；selfcheck 18/18） |
-| **P2-12b** 回合视图（footer 升级 + 可展开逐次 + 估算 vs 真实标注） | ✅ **已合并** | PR **#31**，squash `e2a14cef`，**CI 双 run 全绿**（push `37098569754` + PR `37098572227`；**2142 tests / 0 failures / 0 skipped**，2129 → +13；本地 harness `OK (13 tests)`；selfcheck 55/55） |
-| **P2-12c** 统计页扩展（按助手 / 日 / 用途 / 模型） | ✅ **已合并** | PR **#32**，squash `4c06a69a`，**CI 双 run 全绿**（push `37102306888` + PR `37102309515`；**2164 tests / 0 failures / 0 skipped**，2142 → +22；本地 harness `OK (22 tests)`；selfcheck 122/122） |
-| **P2-12d** 编排树页（父→子；入口挂统计页）+ **子 run 归属写入** | ✅ **已合并** | PR **#33**，squash `395ac707`，**CI 双 run 全绿**（push `37104995022` + PR `37105001462`；**2190 tests / 0 failures / 0 skipped**，2164 → +26；本地 harness `OK (26 tests)`；selfcheck 149/149） |
-| **P2-13** 预算执行与 usage 回传（派发前查汇总 → 超限拒派；子跑完回传 usage 摘要） | ✅ **已合并** | PR **#34**，squash `217df6b7`，**CI 三 run 全绿**（push `37107283538` + PR `37107291788` + master `37108064782`；**2206 tests / 0 failures / 0 skipped**，2190 → +16；本地 harness `OK (16 tests)`；selfcheck 67/67） |
-| **P2-14** 遗留清单清扫（取消兜底 / 列表 usage / 闸门显式化 / 预算页脚） | ✅ **已合并** | PR **#35**，squash `f518a65d`，**CI 三 run 全绿**（push `37110355416` + PR `37110360533` + master `37111117701`；**2217 tests / 0 failures / 0 skipped**，2206 → +11；本地 harness `OK (33 tests)`；selfcheck 67/67） |
-| **P2-15** §9.2 #7 后半条（剩余额度进派发信封） | ✅ **已合并** | PR **#36**，squash `e394e221`，**CI 双 run 全绿**（push `37113278363` + PR `37113286116`；**2223 tests / 0 failures / 0 skipped**，2217 → +6；本地 harness `OK (15 tests)`；selfcheck 43/43） |
-| **P2-26** D6（剩余部分）统计页四维卡补 `tok/s` | ✅ **已合并** | PR **#47**，squash `e45e383c`，**CI 双 run 全绿**（push `37144065910` + PR `37144070287`；**2245 tests / 0 failures / 0 skipped**；本地 harness `OK (35 tests)`；selfcheck 12/12） |
-| **P2-27** D3 音频 / 视频输入（入口 + 传输 + 子智能体） | ✅ **已合并** | PR **#48**，squash `100f226e`，**CI 双 run 全绿**（push `37145532436` + PR `37145539595`；**2260 tests / 0 failures / 0 skipped**；本地 harness `OK (10 tests)`；selfcheck 20/20） |
-| **P2-28** D4（分组半）四个协议级开关拆入「高级 / 实验功能」卡 | ✅ **已合并** | PR **#49**，squash `664bba35`，**CI 双 run 全绿**（push `37147889428` + PR `37147894187`）；selfcheck 13/13（无新单测，纯 UI 移位 + 三语 2 串） |
-| **P2-29** D5（残留）`mcp_update` 省略 `enabled` 时保留原状态 | ✅ **已合并** | PR **#50**，squash `695778a3`，**CI 双 run 全绿**（push `37148688416` + PR `37148690107`）；selfcheck 8/8（无新单测，工具描述 + 默认值修正） |
+| **P2-11a** TokenUsage semantic correction + provider completion | ✅ **Merged** | PR **#13**, squash `d11fb4a1`, CI green (assembleDebug + unit tests) |
+| **P2-11b** Full provider source field completion (8 producers) | ✅ **Merged** | PR **#14**, squash `2ff65d11`, CI green |
+| **P2-11c** Usage ledger storage layer (Room new table + retention period cleaning) | ✅ **Merged** | PR **#15**, squash `9445f178` (★ independent library file `usage_ledger.db`, ​​not merged into AppDatabase) |
+| **P2-11c2** Collection single point wiring (provider parsing point + purpose context) | ✅ **Merged** | PR **#16**, squash `147195f9` |
+| **P2-11d-1** Cost Calculation + **Freeze on Write** (Price Model + Peak and Valley Window) | ✅ **Merged** | PR **#17**, squash `b1a87761` |
+| **P2-11d-2** Ledger export CSV/JSON (`usage_export` tool group, off by default) | ✅ **Merged** | PR **#18**, squash `31aa2fd0` |
+| **P2-11d-3** Price list injection entry (`usage_get_prices` / `usage_set_prices` whole table replacement + audit) | ✅ **Merged** | PR **#19**, squash `f8145014` |
+| **P2-11d-4** Set page price UI (the 4th tab of the model form "Price") | ✅ **Merged** | PR **#20**, squash `51f56908` |
+| **P2-01** Tool surface 6→1 + Assistant parsing single point | ✅ **Merged** | PR **#21**, squash `7a76c2c8`, **CI is green in the first round** (1996 tests / 0 failures, including 17 new single tests) |
+| **P2-02** Tool-by-tool switch (`Assistant.disabledLocalTools`) | ✅ **Merged** | PR **#22**, squash `4e68d9b6`, **CI is green in the first round** (2004 tests / 0 failures, including 8 new single tests) |
+| **P2-04** Sub-agent independent tool surface + headless bottom line (T-09 semantic upgrade) | ✅ **Merged** | PR **#23**, squash `0526e975`, **CI is green in the first round** (2018 tests / 0 failures, including 26 cases of `SubAgentSurfaceTest`) |
+| **P2-06a** Expert Definition Data Layer (`AgentDefinition` library + parser + synthesizer) | ✅ **Merged** | PR **#24**, squash `b0fc4972`, **CI is green in the first round** (2055 tests / 0 failures, including 37 new single tests) |
+| **P2-06b** Switch truth source (deprecated `Settings.subAgents`) + expert writing tool (`subagent_create/update/delete`) | ✅ **Merged** | PR **#25**, squash `81b8ad8c`, **CI first round double run all green** (**2060 tests / 0 failures / 0 skipped**, 2055 → +5; local harness `OK (45 tests)`) |
+| **P2-06c** Expert library UI completion (tool surface / MCP / skills / namespace selector + D9 UI wiring) | ✅ **Merged** | PR **#26**, squash `7b723fca`, **CI first round double run all green** (**2088 tests / 0 failures / 0 skipped**, 2060 → +28; local harness `OK (28 tests)`) |
+| **P2-05** Tool Palette (continued from `ToolCatalogSource.LOCAL`) | ✅ **Merged** | PR **#27**, squash `c4d69b74`, **CI first round double run all green** (**2103 tests / 0 failures / 0 skipped**, 2088 → +15; local harness `OK (40 tests)`, including `ToolCatalogTest` regression) |
+| **P2-07** Budget settings (assistant level per orchestration token upper limit + expert coverage + concurrent UI) | ✅ **Merged** | PR **#28**, squash `e2aacb1e`, **CI double run all green** (**2118 tests / 0 failures / 0 skipped**, 2103 → +15; local harness `OK (15 tests)`) |
+| **P2-08** Keep alive during the scheduling period (the sub-run holds FGS throughout the process) | ✅ **Merged** | PR **#29**, squash `6cb3559b`, **CI three runs all green** (push `37091194979` + PR `37091205626` + master `37091872218`; **2124 tests / 0 failures / 0 skipped**, 2118 → +6; local harness `OK (8 tests)`) |
+| **P2-12a** Streaming collection completion (F1: `streamText` entry ledger + streaming point package context) | ✅ **Merged** | PR **#30**, squash `10cd571f`, **CI three runs all green** (push `37093470273` + PR `37093477515` + master `37094247629`; **2129 tests / 0 failures / 0 skipped**, 2124 → +5; local harness `OK (5 tests)`;selfcheck 18/18) |
+| **P2-12b** Round view (footer upgrade + expandable step by step + estimation vs real annotation) | ✅ **Merged** | PR **#31**, squash `e2a14cef`, **CI double run all green** (push `37098569754` + PR `37098572227`; **2142 tests / 0 failures / 0 skipped**, 2129 → +13; local harness `OK (13 tests)`; selfcheck 55/55) |
+| **P2-12c** Statistics page extension (by assistant/day/purpose/model) | ✅ **Merged** | PR **#32**, squash `4c06a69a`, **CI double run all green** (push `37102306888` + PR `37102309515`; **2164 tests / 0 failures / 0 skipped**, 2142 → +22; local harness `OK (22 tests)`; selfcheck 122/122) |
+| **P2-12d** Arrangement tree page (parent→child; entry statistics page) + **child run ownership write** | ✅ **Merged** | PR **#33**, squash `395ac707`, **CI double run all green** (push `37104995022` + PR `37105001462`; **2190 tests / 0 failures / 0 skipped**, 2164 → +26; local harness `OK (26 tests)`; selfcheck 149/149) |
+| **P2-13** Budget execution and usage return (check summary before distribution → reject delivery if exceeding limit; return usage summary after sub-run) | ✅ **Merged** | PR **#34**, squash `217df6b7`, **CI three runs all green** (push `37107283538` + PR `37107291788` + master `37108064782`; **2206 tests / 0 failures / 0 skipped**, 2190 → +16; local harness `OK (16 tests)`;selfcheck 67/67) |
+| **P2-14** Clean up the remaining list (cancel the bottom line / list usage / make the gate explicit / budget footer) | ✅ **Merged** | PR **#35**, squash `f518a65d`, **CI three runs all green** (push `37110355416` + PR `37110360533` + master `37111117701`; **2217 tests / 0 failures / 0 skipped**, 2206 → +11; local harness `OK (33 tests)`;selfcheck 67/67) |
+| **P2-15** §9.2 #7 Second half (the remaining balance will be sent to the distribution envelope) | ✅ **Merged** | PR **#36**, ​​squash `e394e221`, **CI double run all green** (push `37113278363` + PR `37113286116`; **2223 tests / 0 failures / 0 skipped**, 2217 → +6; local harness `OK (15 tests)`; selfcheck 43/43) |
+| **P2-26** D6 (remainder) statistics page four-dimensional card supplement `tok/s` | ✅ **Merged** | PR **#47**, squash `e45e383c`, **CI double run all green** (push `37144065910` + PR `37144070287`; **2245 tests / 0 failures / 0 skipped**; local harness `OK (35 tests)`; selfcheck 12/12) |
+| **P2-27** D3 Audio/Video Input (Inlet + Transport + Subagent) | ✅ **Merged** | PR **#48**, squash `100f226e`, **CI double run all green** (push `37145532436` + PR `37145539595`; **2260 tests / 0 failures / 0 skipped**; local harness `OK (10 tests)`; selfcheck 20/20) |
+| **P2-28** D4 (grouped half) four protocol level switches are removed into the "Advanced/Experimental Function" card | ✅ **Merged** | PR **#49**, squash `664bba35`, **CI double run all green** (push `37147889428` + PR `37147894187`); selfcheck 13/13 (no new single test, pure UI shift + trilingual 2 strings) |
+| **P2-29** D5 (residual) `mcp_update` retains the original state when `enabled` is omitted | ✅ **Merged** | PR **#50**, squash `695778a3`, **CI double run all green** (push `37148688416` + PR `37148690107`); selfcheck 8/8 (no new single test, tool description + default value correction) |
 
-> ★ **2026-10-03~04 验收修复批次（ACCEPT-FIX）+ 后续卡**（正本＝`ACCEPT-FIX.md`，此处只登记编号与 sha）：P2-16 `13d518c0` · P2-17 `7a09b759` · P2-18 `b3436497` · P2-19 `bafddbe2` · P2-20 `44a5db0b` · P2-21 `1dec9d2d` · P2-22 `9ff6821c` · P2-23 `84e2a288` · P2-24 `8ef376bb` · P2-25 `5a591ed2` · P2-26 `e45e383c` · P2-27 `100f226e` —— 对应 D11 · D8/D9 · D6 · D1 · D12 · D4 · D5 · D7 · D10 · D6（剩余） · D3 **全部收口**。
-> ★ **2026-10-04 收尾两卡**：P2-28 `664bba35`（D4 分组半）+ P2-29 `695778a3`（D5 `mcp_update` 残留）—— **D4 / D5 至此全收口**（i18n 由 P2-20，安装类放行由 P2-22）。
-> **当前 master＝`695778a3`，50 个 PR 全 merged，0 open PR / 0 open issue。**
+> ★ **2026-10-03~04 Acceptance repair batch (ACCEPT-FIX) + follow-up card** (original = `ACCEPT-FIX.md`, only the registration number and sha are registered here): P2-16 `13d518c0` · P2-17 `7a09b759` · P2-18 `b3436497` · P2-19 `bafddbe2` · P2-20 `44a5db0b` · P2-21 `1dec9d2d` · P2-22 `9ff6821c` · P2-23 `84e2a288` · P2-24 `8ef376bb` · P2-25 `5a591ed2` · P2-26 `e45e383c` · P2-27 `100f226e` —— Corresponds to D11 · D8/D9 · D6 · D1 · D12 · D4 · D5 · D7 · D10 · D6 (remaining) · D3 **Close all**.
+> ★ **2026-10-04 Final two cards**: P2-28 `664bba35` (D4 half group) + P2-29 `695778a3` (remaining D5 `mcp_update`) - **D4 / D5 are now fully closed** (i18n is released by P2-20, installation class release is by P2-22).
+> **Current master=`695778a3`, 50 PRs are all merged, 0 open PR / 0 open issue. **
 
-**P2-11a 交付**：
-- `ai/core/Usage.kt` 新增 `cachedTokensReported` / `cacheMissTokens` / `reasoningTokens`（全部默认 = **未报告**）；`cachedTokens` 保留旧语义（已持久化消息 + SQL 统计投影 `$.usage.cachedTokens` 兼容）。
-- `merge()` 保留 **provider 报的 total**，仅在缺失时回退求和 —— **已核验对全部 10 条录制流是 no-op**（`total == prompt + completion`，不一致数 0）。
-- `ChatCompletionsAPI.parseTokenUsage` 为 OpenAI 兼容方言填来源字段（OpenAI 嵌套 / Moonshot 顶层 / DeepSeek `prompt_cache_hit_tokens` + `prompt_cache_miss_tokens`）。
-- 测试：`UsageTest` +6、`ChatCompletionsUsageParsingTest` +1。
-- 默认路径**零行为变化**（除 OpenAI 兼容解析器外，无生产代码填充新字段）。
+**P2-11a Delivery**:
+- `ai/core/Usage.kt` added `cachedTokensReported` / `cacheMissTokens` / `reasoningTokens` (all default = **not reported**); `cachedTokens` retains old semantics (persisted messages + SQL statistics projection `$.usage.cachedTokens` compatible).
+- `merge()` retains the total** reported by **provider, and only falls back to summation when missing - **has been verified to be no-op** for all 10 recording streams (`total == prompt + completion`, inconsistency number 0).
+- `ChatCompletionsAPI.parseTokenUsage` fills in the source field for OpenAI compatible dialects (OpenAI nested / Moonshot top-level / DeepSeek `prompt_cache_hit_tokens` + `prompt_cache_miss_tokens`).
+- Tests: `UsageTest` +6, `ChatCompletionsUsageParsingTest` +1.
+- **Zero behavioral changes** to the default path (no production code to populate new fields except for OpenAI compatible parsers).
 
-**P2-11b 交付**：8 个生产者全部补齐来源字段（Google 流式+非流式 / ChatCompletions 流式 / Responses 流式+非流式 / Claude 流式+Provider）；`TokenUsage` 新增 `cacheWriteTokens`（Anthropic 缓存写入，原本被解析后丢弃）；`ClaudeProvider.sum()` 不再丢字段与 cost；Claude 流式解码器遇显式 `null` 不再抛异常；3 个新测试文件。
+**P2-11b delivery**: All 8 producers complete the source fields (Google streaming + non-streaming / ChatCompletions streaming / Responses streaming + non-streaming / Claude streaming + Provider); `TokenUsage` adds `cacheWriteTokens` (Anthropic cache write, originally parsed and discarded); `ClaudeProvider.sum()` no longer loses fields and costs; Claude Streaming decoder no longer throws exception when encountering explicit `null`; 3 new test files.
 
-**下一步 = P2-11c**：① 采集层单点（`ai/ui/StreamChunkHandler.kt:338`）+ `purpose` 分类；② `UsageRecord` 表（Room + 迁移）。之后 **P2-11d**：导出与价格表。
+**Next step = P2-11c**: ① Collection layer single point (`ai/ui/StreamChunkHandler.kt:338`) + `purpose` classification; ② `UsageRecord` table (Room + migration). After **P2-11d**: Export and price list.
 
-### P2-11c 用量账本存储层 ✅ 已合并（2026-10-02，PR #15 / squash `9445f178`）
+### P2-11c usage ledger storage layer ✅ Merged (2026-10-02, PR #15 / squash `9445f178`)
 
-交付：`app/src/main/java/me/rerere/rikkahub/data/usage/` 五个新文件 + 一个单测（+396 行，**零既有文件改动**）。
+Delivered: `app/src/main/java/me/rerere/rikkalaw/data/usage/` Five new files + one single test (+396 lines, **zero existing file changes**).
 
-- `UsagePurpose`（12 类：MAIN/TOOL_LOOP/COMPACTION/TITLE/SUGGESTION/MEMORY_EXTRACT/SUBAGENT/CRON/WORKFLOW/SKILL_TEST/TRANSLATION/UNKNOWN，按枚举名入库）。
-- `UsageRecordEntity`（`usage_records`：**一次模型往返一行**，只存元数据不存消息内容；带 P2-11a 的 provenance 列，`cached_tokens_reported=false` 才能把「没报」与「报了 0」分开；成本列留空、写入时冻结，待 P2-11d 价格表）。
-- `UsageRecordDao`（insert / latest / since / count / 按编排根汇总 token＝P2-13 预算闸输入 / 保留期删除）。
-- `UsageLedger`（写入 + 每天最多一次 90 天清扫；`UsageRecordMapper` 纯映射 + 保留期算术，可脱 Room 单测）。
-- 单测 `UsageRecordMappingTest` 4 例（逐列映射含可空 provenance / 未上报缓存保持未上报 / purpose 往返 / 90 天边界）。
+- `UsagePurpose` (12 categories: MAIN/TOOL_LOOP/COMPACTION/TITLE/SUGGESTION/MEMORY_EXTRACT/SUBAGENT/CRON/WORKFLOW/SKILL_TEST/TRANSLATION/UNKNOWN, stored by enumeration name).
+- `UsageRecordEntity` (`usage_records`: **one row per model round trip**, only metadata is stored but not message content; with the provenance column of P2-11a, `cached_tokens_reported=false` can separate "not reported" from "reported 0"; the cost column is left blank and frozen when written, waiting for P2-11d price list).
+- `UsageRecordDao` (insert / latest / since / count / summary by orchestration root token = P2-13 budget gate input / retention period delete).
+- `UsageLedger` (write + cleaning at most once per day for 90 days; `UsageRecordMapper` pure mapping + retention arithmetic, can be tested without Room).
+- Single test `UsageRecordMappingTest` 4 examples (column-by-column mapping with nullable provenance / unreported cache remains unreported / purpose round trip / 90-day boundary).
 
-★ **架构决定：独立库文件 `usage_ledger.db`，不并入 `AppDatabase`**。原因：`ImportedDatabaseReconciler` 把 DB 版本 / Room **identity hash** / fork-only 表 DDL 三者硬绑，且 `ImportedDatabaseReconcilerTest` 从 `app/schemas/me.rerere.rikkahub.data.db.AppDatabase/NN.json` 直接比对（版本号、identityHash、文件名、AppDatabase 声明四处）；而 identity hash **只能由 Room 编译器产出**，本地无 Android SDK 无法预生成 ⇒ 并入主库必然烧两轮 CI，且那条路有 issue #105 的崩溃史。独立库：遥测永不碰主库迁移链，保留期清扫碰不到用户消息；账本无外键不 join，按 id 读即可；版本停 1，形状变了整库丢弃重建。代价 = 不能跨库 SQL join，统计/导出改内存 join。**若日后要并回主库**：两轮 CI 换 hash + 把新表 DDL 手写进 reconciler 的表清单。
+★ **Architecture decision: The independent library file `usage_ledger.db` is not merged into `AppDatabase`**. Reason: `ImportedDatabaseReconciler` hard-binds DB version / Room **identity hash** / fork-only table DDL, and `ImportedDatabaseReconcilerTest` directly compares (version number, identityHash, file name, AppDatabase) from `app/schemas/me.rerere.rikkalaw.data.db.AppDatabase/NN.json` Declared everywhere); and the identity hash **can only be produced by the Room compiler**, there is no local Android SDK and cannot be pre-generated ⇒ Merging into the main library will inevitably burn two rounds of CI, and that path has a crash history of issue #105. Independent library: telemetry will never touch the main library migration chain, and retention period cleaning will not touch user messages; the ledger will not be joined if it has no foreign keys, just read it by id; if the version is stopped at 1, the entire database will be discarded and rebuilt if the shape changes. Cost = Cross-database SQL join is not allowed, statistics/export changes to memory join. **If you want to merge it back to the main database in the future**: two rounds of CI hash exchange + handwriting the new table DDL into the reconciler's table list.
 
-本地验证：给 VPS kotlinc 工具链补 `room-common-jvm-2.8.4.jar`（★ **DAO 注解 `@Dao/@Query/@Insert` 在 `-jvm` 变体；实体注解 `@Entity/@ColumnInfo/@Index/@PrimaryKey` 在 `room-common`**，两颗不是一回事）→ 真编译 + `OK (4 tests)`；顺手修了 `ktest.sh` 的缺陷（原先编译失败仍会继续跑 JUnit，导致报「class not found」而非真因，现先判「有没有产出 class」）。CI 首轮即绿。
+Local verification: Add `room-common-jvm-2.8.4.jar` to the VPS kotlinc tool chain (★ **DAO annotation `@Dao/@Query/@Insert` in the `-jvm` variant; entity annotation `@Entity/@ColumnInfo/@Index/@PrimaryKey` in `room-common`**, the two are not the same thing) → real compilation + `OK (4 tests)`; The defect of `ktest.sh` has been fixed (originally, JUnit will continue to run if the compilation fails, resulting in "class not found" instead of the real cause. Now we first determine whether "class is generated"). CI went green in the first round.
 
-**P2-11c2（采集接线）待做**：★已实核 `providerManager.getProviderByType(...)` 是**全 app 唯一的 provider 解析点** —— `GenerationLoop.kt:509`、`ChatService.kt:2353/2403/2896`、`TranslationHandler.kt:37` 五处文本生成调用点全走它 ⇒ 在该处套 `Provider` 装饰器（Kotlin 接口委托）即可**一次覆盖主回合 / 标题 / 建议 / 压缩 / 翻译**，无需改任何调用点；`purpose` 由环境上下文注入（主回合内的 `stepIndex>0` 判定 TOOL_LOOP）。
+**P2-11c2 (acquisition wiring) to be done**: ★Verified `providerManager.getProviderByType(...)` is the only provider parsing point in the entire app** - `GenerationLoop.kt:509`, `ChatService.kt:2353/2403/2896`, `TranslationHandler.kt:37` All five text generation call points must be used. ⇒ Apply the `Provider` decorator (Kotlin interface delegate) here to **cover the main round/title/suggestion/compression/translation** at once without changing any call points; `purpose` is injected by the environment context (`stepIndex>0` in the main round determines TOOL_LOOP).
 
-### P2-11c2 采集单点接线 ✅ 已合并（2026-10-02，PR #16 / squash `147195f9`）
+### P2-11c2 acquisition single point wiring ✅ Merged (2026-10-02, PR #16 / squash `147195f9`)
 
-**接在哪**：全 app 文本生成调用点只有五个，全部经 `providerManager.getProviderByType(...)`（`GenerationLoop:509` 主回合 / `ChatService:2353,2403,2896` 标题·建议·压缩 / `TranslationHandler:37` 翻译）⇒ 装饰器挂在 **provider 解析处**，零调用点改动。
+**Where to connect**: There are only five call points for text generation in the whole app, all passed through `providerManager.getProviderByType(...)` (`GenerationLoop:509` main loop / `ChatService:2353,2403,2896` title·suggestion·compression/`TranslationHandler:37` translation) ⇒ The decorator is hung at **provider resolution**, with zero call point changes.
 
-- `ai/ProviderManager`：新增可选 `providerDecorator: ((Provider<*>) -> Provider<*>)? = null`，挂在**最底层 `getProvider`**（⇒ `getProvider` 与 `getProviderByType` 各覆盖一次、不重复包装），默认 null 原样返回 ⇒ 未装修饰器的路径逐字节不变。
-- `app/.../data/usage/UsageRecordingProvider.kt`：Kotlin 接口委托包住 provider，只覆写 `generateText`；**透传**（delegate 结果原样返回），写库失败吞掉并打日志 —— 聊天回合绝不因遥测失败而失败。
-- `UsageCallContext.kt`：走**协程上下文**（`AbstractCoroutineContextElement`）而非 Provider 接口 —— 因为「目的」只有调用点知道，且一个回合与它的工具续跑**共用同一 provider 实例**。未声明 = `UNKNOWN`，**绝不默认 MAIN**（没接线的路径必须可见）。
-- `UsageCallRecorder.kt`：决策表单点可测 —— 有 usage 写一行 / **完全没报 usage 则不写**（写 0 行等于撒谎且污染均值）/ 写库抛异常 → `Failed` 不影响调用 / `CancellationException` 原样抛（遥测不许吞取消）/ 无 context → `UNKNOWN`。
-- 目的标注：`GenerationLoop` 主回合 `MAIN`、工具续跑 `TOOL_LOOP`（`generateInternal` 新增 `stepIndex: Int = 0` 参数 + 唯一调用点传参）；`ChatService` → `TITLE`/`SUGGESTION`/`COMPACTION`；`TranslationHandler` → `TRANSLATION`。
-- 单测 `UsageCallRecorderTest` 4 例（假 DAO）。**本地真跑测 `OK (4 tests)`**；CI 首轮即绿。
+- `ai/ProviderManager`: Added optional `providerDecorator: ((Provider<*>) -> Provider<*>)? = null`, hung in the **bottom layer `getProvider`** (⇒ `getProvider` and `getProviderByType` are each covered once, without repeated packaging), default null is returned as is ⇒ The path without decorator remains unchanged byte by byte.
+- `app/.../data/usage/UsageRecordingProvider.kt`: The Kotlin interface delegate wraps the provider and only overwrites `generateText`; **Transparent transmission** (delegate result is returned as is), failure to write the library is swallowed and logged - the chat round will never fail due to telemetry failure.
+- `UsageCallContext.kt`: Use the coroutine context (`AbstractCoroutineContextElement`) instead of the Provider interface - because the "purpose" is only known by the call point, and a round and its tool continuation share the same provider instance. Undeclared = `UNKNOWN`, **never defaults to MAIN** (unwired paths must be visible).
+- `UsageCallRecorder.kt`: The decision-making form is testable - write a line if usage is present / **If usage is not reported at all, do not write it** (writing 0 lines is equal to lying and polluting the mean) / The writing library throws an exception → `Failed` does not affect the call / `CancellationException` is thrown as is (telemetry is not allowed to swallow cancellation) / No context → `UNKNOWN`.
+- Purpose annotation: `GenerationLoop` main round `MAIN`, tool continuation `TOOL_LOOP` (`generateInternal` adds `stepIndex: Int = 0` parameter + unique call point parameter); `ChatService` → `TITLE`/`SUGGESTION`/`COMPACTION`; `TranslationHandler` → `TRANSLATION`.
+- Single test `UsageCallRecorderTest` 4 examples (fake DAO). **Local real running test `OK (4 tests)`**; CI is green in the first round.
 
-★ 手法：多行调用的包裹用**括号配对扫描**（含字符串内括号跳过）改，而不是靠字符串匹配；改完逐处 `git diff -U2` 回读（含 `withTimeout` 内嵌那处的括号平衡）。
+★ Technique: Use **bracket matching scan** (including skipping of brackets within the string) for multi-line call packages instead of relying on string matching; read back with `git diff -U2` after the change (including `withTimeout` where the brackets are embedded).
 
-**P2-11 剩余：11d** —— 导出 CSV/JSON + 价格表（provider 级按 model + 峰谷；agent 注入入口需 ALWAYS_ASK + 审计 + 整表版本替换），成本**写入时冻结** `priceVersionId`/`costMicros`（列已在表里，待填）。
+**P2-11 Remaining: 11d** - Export CSV/JSON + price list (provider level is based on model + peak and valley; agent injection entry requires ALWAYS_ASK + audit + whole table version replacement), cost **frozen when writing** `priceVersionId`/`costMicros` (column is already in the table, to be filled in).
 
-### P2-11d-1 成本计算 + 写入时冻结 ✅ 已合并（2026-10-02，PR #17 / squash `b1a87761`）
+### P2-11d-1 Costing + frozen on write ✅ Merged (2026-10-02, PR #17/squash `b1a87761`)
 
-**价格不内置任何数字**（硬编码价目表会过期，错的数字比没有更糟）⇒ 三级来源：`Model.pricing`（新增，设置页可编辑）→ `Model.pricePromptPerToken/priceCompletionPerToken`（provider 公布的逐 token 元数据，如 OpenRouter `/models`，开箱即算）→ **都没有则记 null，绝不记 0**。
+**The price does not have any built-in numbers** (the hard-coded price list will expire, wrong numbers are worse than no numbers) ⇒ Third-level sources: `Model.pricing` (new, settings page editable) → `Model.pricePromptPerToken/priceCompletionPerToken` (per-token metadata published by the provider, such as OpenRouter `/models`, calculated out of the box) → **If none, null is recorded, never 0**.
 
-**峰谷建模**（按 M09 已核实的 DeepSeek 真实口径：北京时间周一至周五 09:00-12:00 与 14:00-18:00 为高峰，其余半价 ⇒ **两个窗口**）：
-- `PeakWindow(startMinute, endMinute, zoneOffsetMinutes, daysOfWeek)` —— **存 UTC 偏移不存 IANA 时区 id** ⇒ 解析器纯整数运算、不依赖日历库；支持**跨零点窗口**；ISO 周一为首日（1970-01-01 周四 ⇒ +3 移位）。
-- 部分填写的 off-peak 行**继承**未覆盖的峰值数字。
+**Peak and valley modeling** (according to M09’s verified DeepSeek real caliber: 09:00-12:00 and 14:00-18:00, Beijing time, Monday to Friday are peak hours, the rest are half price ⇒ **Two windows**):
+- `PeakWindow(startMinute, endMinute, zoneOffsetMinutes, daysOfWeek)` - **Stores UTC offset but does not store IANA time zone id** ⇒ The parser uses pure integer operations and does not rely on the calendar library; supports **cross-zero window**; ISO Monday is the first day (1970-01-01 Thursday ⇒ +3 shift).
+- Partially filled off-peak rows inherit the uncovered peak numbers.
 
-**★ 计费不变量（易错）**：缓存命中与缓存写入**都计在 `promptTokens` 之内**（P2-11a/b 归一：Claude = input + cacheRead + cacheWrite；OpenAI/DeepSeek 明细内嵌）⇒ `计费输入 = prompt − cached − cacheWrite`，避免重复计费；缓存读/写价未设时**回退输入价**（不回退到免费）。
+**★ Billing invariant (error-prone) **: Cache hits and cache writes** are counted within `promptTokens`** (P2-11a/b normalization: Claude = input + cacheRead + cacheWrite; OpenAI/DeepSeek details are embedded) ⇒ `Billing input = prompt − cached − cacheWrite`, to avoid repeated billing; the cache read/write price is not set to **return to the input price** (does not fall back to free).
 
-**写入时冻结**：`UsageRecordingProvider` 调用返回后立刻算 `costMicros` + `priceVersionId` 写入行内（编辑价格不能改写历史）。**版本 id 由费率内容派生**（`分支|四价` 的 SHA-1 前 12 位）—— 改价才变，无需手动 bump，自带「整表版本」语义。
+**Freeze while writing**: `UsageRecordingProvider` calculates `costMicros` + `priceVersionId` immediately after the call returns and writes it into the row (editing the price cannot rewrite the history). **The version id is derived from the rate content** (the first 12 digits of SHA-1 of `branch|quad-price`) - only changes when the price is changed, no need for manual bumping, and comes with "full table version" semantics.
 
-**验证**：本地 `OK (18 tests)`（`UsagePriceResolverTest` 13 例：窗口内外、**边界排他**、周末过滤与周一恢复、跨零点、部分 off-peak 继承、无价目→null、元数据回退、缓存读不重复计、缓存写只计一次、未设缓存价回退、版本 id 稳定性与敏感性；`UsageCallRecorderTest` +1 例冻结成本落行）。CI 绿（本轮 ~13 分钟）。
+**Verification**: Local `OK (18 tests)` (`UsagePriceResolverTest` 13 Examples: inside and outside the window, **boundary exclusive**, weekend filtering and Monday recovery, cross-zero point, partial off-peak inheritance, no price item→null, metadata fallback, cache read does not count, cache write only counts once, no cache price fallback, version id stability and sensitivity; `UsageCallRecorderTest` +1 Example: cost freeze implemented). CI Green (~13 minutes this round).
 
-**11d 剩余**：①导出 CSV/JSON 到 `/workspace/exports/`；②设置页 UI（模型提供商页每模型价目 + 峰谷窗口 + 校验）；③agent 注入入口（ALWAYS_ASK + 审计 + 整表版本替换）。
-
----
-
-## P2-11d-2 / d-3 / d-4 完成记录（2026-10-02）
-
-### 11d-2 导出 —— PR #18，CI 首轮绿
-- 新工具 `usage_export` + 纯逻辑 `UsageExport.kt`（8 单测）：RFC 4180 转义、列序与表头同源、null→空单元格、文件名确定性（`usage-ledger-20261002T133000Z.csv`）、JSON 往返仍能区分 `cachedTokensReported=false`。
-- 落点 `~/exports/`（`AgentWorkspace.expand` ⇒ `<filesDir>/workspace/exports/`）。
-- 新工具组 `LocalToolOption.UsageLedger`（`@SerialName("usage_ledger")`）**默认关**，不给每个会话白塞 schema token；设置页助手本地工具加一行开关（en+zh）。
-- 信封：files / rows / truncated_at_limit / window / totals（含 `costed_rows`、`unpriced_rows` —— 未定价 ≠ 0）。
-- **刻意不进 ALWAYS_ASK**：只读本地账本 + 只写 agent 自己的 workspace。
-
-### 11d-3 价格注入入口 —— PR #19
-- 两个工具：`usage_get_prices`（只读免审批：整表 + 内容派生版本号 + 未定价模型清单）、`usage_set_prices`（整表替换）。
-- 写路径：`replace_all_prices=true` 保险栓（模型搞错语义时回 `confirmation_required`，不静默清空）→ `UsagePriceTable.validate` → **先**开 `agent_runs` 审计（新 kind `price_table`）→ 有拒绝项则 audited `failed` 且零写入 → 应用成功 `succeeded`。
-- 纯逻辑 `UsagePriceTable.kt`（11 单测）：无任何费率 / 负数 / 非有限 / 重复键 / 窗口越界各一条明确 reason；payload↔`ModelPricing` 映射；整表版本号内容派生（与 per-call 同 12 位十六进制）。
-- 替换按 **provider/model UUID** 定位，同名 provider 不会串价；表中缺席的模型 `pricing=null`（未定价）而非 0。
-- ★ **CI 首轮红**：`UsageTools.kt:434 Unresolved reference 'copy'` —— `ProviderSetting` 是 sealed，`copy(models=…)` 不存在于父类型。改用项目既有 `ProviderSetting.editModel(model)`（按 model.id 替换）。已修并复跑。
-- ★ 教训：sealed 父类不能泛化 copy；改 provider 的 models 一律走 `addModel / editModel / delModel / copyProvider`。
-
-### 11d-4 设置页价目 UI —— PR #20
-- 模型表单第 4 个 tab「价格」：8 个费率（输入/输出/缓存读/缓存写，另有空闲时段同四项，开关控制）+ 高峰时段一行文本。
-- 数字**以文本保存再解析**：半打完的 `2.` 不会覆盖已存费率，只有解析通过才写；空 = null，不写 0。
-- 高峰窗口文本语法（纯逻辑 `UsagePeakWindowText.kt`，10 单测）：`1-5 09:00-12:00, 14:00-18:00 @+08:00`；跨周（`5-1`）、跨零点（`22:00-02:00`）、偏移 `±HH:MM` 解析与范围校验、整周/连号压缩、格式化↔解析往返。
-- 校验提示与 `usage_set_prices` 同一句（都走 `UsagePriceTable.validate`），表单拒绝的正是账本会拒绝的。
-- ★ 教训：`kotlinx.serialization.json.Json` 会被"子串包含"式检查误判为已存在（`...json.Json` ⊂ `...json.JsonObject`）⇒ 补 import 要按整行匹配。
-- ★ 教训：CI 只在 `push: master|feat/**` 与**目标为 master 的 PR** 上触发 ⇒ 堆叠 PR 必须 rebase 到 master + 把 base 改成 master，否则永不触发。
-
-### 工作法沉淀
-- 本地 kotlinc harness 本轮抓到 3 个真错（两处我写错的期望值 + 一次纯逻辑依赖漏传没产出 class）；**CI 首轮**抓到 1 个真错（sealed copy）+ 1 个自伤（资源串只写了一个语言）。
-- 三卡坚持"纯逻辑先本地测、Compose/Android 走 CI"：纯逻辑侧共 **29 个新单测**（8 + 11 + 10）。
-
-### 收口（2026-10-02 16:30 北京 / 08:30 UTC）
-
-三卡全部合并进 master：**11d-2 #18 → `31aa2fd0`**、**11d-3 #19 → `f8145014`**、**11d-4 #20 → `51f56908`**。**当前 master = `51f56908`**，P2-11 至此收完（a / b / c1 / c2 / d-1 / d-2 / d-3 / d-4 全部落地）。
-
-三卡的 CI 都不是一次就绿：11d-2 首轮绿；11d-3 首轮红（sealed `copy`）→ 修复后绿；11d-4 首轮红（漏写一个语言的资源串，我造成的）→ 二轮红（`PeakWindow` 与 `PriceWindowSpec` 类型不匹配）→ 三轮绿。**下一卡：P2-01**（工具面装配 6→1 + 助手解析单点，纯重构零行为变化）。
+**11d Remaining**: ① Export CSV/JSON to `/workspace/exports/`; ② Setting page UI (model provider page per model price + peak and valley window + verification); ③ agent injection portal (ALWAYS_ASK + audit + whole table version replacement).
 
 ---
 
-## P2-01 完成记录（2026-10-02，PR #21 / squash `7a76c2c8`，**CI 首轮即绿**）
+## P2-11d-2/d-3/d-4 completed record (2026-10-02)
 
-纯重构、零行为变化。两个单点，P2-02 / P2-04 / P2-06 都要用。
+### 11d-2 Export - PR #18, CI first round green
+- New tool `usage_export` + pure logic `UsageExport.kt` (8 single tests): RFC 4180 escaping, column order and header homology, null → empty cell, file name determinism (`usage-ledger-20261002T133000Z.csv`), JSON round-trip still distinguishes `cachedTokensReported=false`.
+- Drop point `~/exports/` (`AgentWorkspace.expand` ⇒ `<filesDir>/workspace/exports/`).
+- The new tool group `LocalToolOption.UsageLedger` (`@SerialName("usage_ledger")`) is **off by default** and does not plug in schema tokens for each session; add a line of switches (en+zh) to the local tool in the settings page assistant.
+- Envelopes: files/rows/truncated_at_limit/window/totals (with `costed_rows`, `unpriced_rows` - ​​unpriced ≠ 0).
+- **Deliberately not entering ALWAYS_ASK**: only read the local ledger + only write the agent's own workspace.
 
-### ① 工具面装配 6 → 1
+### 11d-3 Price Injection Portal - PR #19
+- Two tools: `usage_get_prices` (read-only and no approval: the entire table + content derived version number + unpriced model list), `usage_set_prices` (whole table replacement).
+- Write path: `replace_all_prices=true` safety catch (returns `confirmation_required` when the model has wrong semantics, does not clear silently) → `UsagePriceTable.validate` → **first** open the `agent_runs` audit (new kind `price_table`) → if there are rejected items, audited `failed` and zero is written → the application is successful `succeeded`.
+- Pure logic `UsagePriceTable.kt` (11 single tests): no rate/negative number/non-limited/duplicate key/window out of bounds each with a clear reason; payload↔`ModelPricing` mapping; derivation of the entire table version number content (same as per-call in 12-digit hexadecimal).
+- The replacement is positioned by **provider/model UUID**, the provider with the same name will not be priced; the model absent in the table will have `pricing=null` (unpriced) instead of 0.
+- ★ **CI first round red**: `UsageTools.kt:434 Unresolved reference 'copy'` - `ProviderSetting` is sealed, `copy(models=…)` does not exist in the parent type. Use the project's existing `ProviderSetting.editModel(model)` instead (replace by model.id). Fixed and running again.
+- ★ Lesson: The sealed parent class cannot generalize copy; all models that change provider should use `addModel / editModel / delModel / copyProvider`.
 
-原六个 `localTools.getTools(assistant.localTools, …)` 调用点（WorkflowEngine / CronJobWorker / ChatService 快路径 / ChatService rerun / ChatService 常规回合 / ChatToolFactory）各自**手写** `ToolInvocationContext`。T-04、T-09、`show_image` 模态修复每次都要改 4~5 处字面量，漏一处就漂移。
+### 11d-4 Set page price list UI - PR #20
+- The fourth tab of the model form "Price": 8 rates (input/output/cache read/cache write, plus the same four items for idle periods, switch control) + one line of text during peak hours.
+- Number **Save as text and then parse**: The half-finished `2.` will not overwrite the saved rate, and will be written only if the parsing passes; empty = null, do not write 0.
+- Peak window text syntax (pure logic `UsagePeakWindowText.kt`, 10 single tests): `1-5 09:00-12:00, 14:00-18:00 @+08:00`; week crossing (`5-1`), zero point crossing (`22:00-02:00`), offset `±HH:MM` Parsing and range verification, integer/sequential number compression, formatting ↔ parsing round trip.
+- The verification prompt is the same as `usage_set_prices` (both use `UsagePriceTable.validate`). What the form rejects is exactly what the ledger will reject.
+- ★ Lesson: `kotlinx.serialization.json.Json` will be misjudged as existing by the "substring inclusion" check (`...json.Json` ⊂ `...json.JsonObject`) ⇒ The import must match the entire line.
+- ★ Lesson: CI is only triggered on `push: master|feat/**` and PR** whose target is master ⇒ Stacked PR must be rebase to master + change base to master, otherwise it will never be triggered.
 
-- ✨ `data/ai/ToolSurfaceResolver.kt`：`resolve()` 是**全 app 唯一** `LocalTools.getTools` 调用者；`chatContext` / `fastPathContext` / `headlessContext` / `contextless` 是真实调用点构造上下文的唯一入口。
-- ✨ `data/ai/tools/ToolInvocationContexts.kt`：上下文**字段值**的唯一来源；**只吃基本类型**（不依赖 `Assistant`/`Model`），故可在裸 JVM 上单测。
+### Precipitation of work method
+- The local kotlinc harness caught 3 true errors in this round (two wrong expectations I wrote + a pure logical dependency missed transmission and no class was produced); **CI first round** caught 1 true error (sealed copy) + 1 self-injury (the resource string only wrote one language).
+- Sanka insists on "pure logic is tested locally first, and Compose/Android is tested through CI": a total of **29 new single tests** (8 + 11 + 10) on the pure logic side.
 
-**grep 证据**：`grep -rn "localTools.getTools(" app` → 仅 1 处命中，在 resolver 内。三种上下文形状**逐字段复刻**（含 fast-path 的 `isHeadless=false`、默认 `modelCanSeeImages=true`、以及"模型看不到 schema"的路径不带模型派生标志）。
+### Close (2026-10-02 16:30 Beijing / 08:30 UTC)
 
-### ② 助手解析 多 → 1
+All three cards are merged into master: **11d-2 #18 → `31aa2fd0`**, **11d-3 #19 → `f8145014`**, **11d-4 #20 → `51f56908`**. **Current master = `51f56908`**, P2-11 has been collected so far (a / b / c1 / c2 / d-1 / d-2 / d-3 / d-4 have all landed).
 
-✨ `data/ai/AssistantResolver.kt`：`byId` / `current` / `forConversation` / `forWorkflow`，`forWorkflow` 吸收 workflow 引擎的「持久 authoringId → 扫第一个带 Workflows 的助手」兜底，并返回 `Source`（故"兜底要大声记日志"的条件精确保留）。
-
-- `Settings.getCurrentAssistant` / `getAssistantById` / `findAssistantById` 三个扩展**改为委托** → 光这一条就把 ~40 个 UI 调用点收进同一实现。
-- 引擎侧逐个改道：ChatService ×5、ChatList、SubAgentEngine ×2、CronJobWorker、WorkflowEngine、ConversationRoutes ×2、AssistantDetailVM ×2、DoctorChecks。
-- ★ 语义差异显式化：`getAssistantById` 可空，而 `getAssistantById(id) ?: getCurrentAssistant()` 会**静默换一个别的助手**；现在这条差异体现在 API 上（`byId` vs `forConversation().assistant`），不再是各调用点的偶然。
-
-### 验证（硬证据）
-
-- **CI run `36987557848`（push）/ `36987647048`（PR）双绿，14 步全 success**。
-- 单测报告实拉核对（artifact `unit-test-report`）：全仓 **1996 tests / 0 failures / 0 skipped**；新增三个类逐类计数 —— `ToolSurfaceResolverTest` 5、`AssistantResolverTest` 6、`ToolInvocationContextsTest` 6（合计 17）。
-- ★ **本地 kotlinc harness**（新工法）：用**忠实 stub**（Tool/Model/Assistant/Settings/LocalTools，签名照抄真源码）编译两个真 resolver 文件 + 三个真测试文件，另加一个 **harness-only `SmokeCalls.kt`，逐行复刻真调用点（Android 耦合、本地编不动）的调用形状**——具名实参、重载一个不落。结果：**17/17 绿，smoke 文件编译通过** ⇒ 调用点用的每个参数名/重载都确实存在。
-- ★ harness 抓到 1 个真错：`AssistantResolverTest` 里我把 `current(assistants, 未知id)` 的期望写成第二个助手，实际是**第一个**（兜底语义）。
-
-### 刻意未覆盖（写进 PR）
-
-`ChatService` 在 local 面之上叠的**宽 chat 面**（workspace / cold-memory / skill / MCP / compaction）仍有**两处**装配点。统一它们要把四个真实行为差异（search 门控、MCP 非法名的处理、渐进目录、compaction）参数化 —— 那就不是零风险重构了，留给后续卡。
-
-### 工法沉淀
-
-- **stub + smoke 编译法**：Android 耦合文件（ChatService 等）本地编不动，但把**新文件**的真依赖用忠实 stub 替掉、再用一个 smoke 文件复刻调用形状，就能在本地把「import / 重载 / 具名实参」这类错误一次扫掉，不必烧 CI 轮次。
-- **patch 器纪律**：改既有文件用 python 脚本 `(file, old, new, count)` + **count 断言**，改前全量读、改后才落盘 —— 一个不匹配就整批不写，杜绝半途而废的半重构。
-- ★ VPS 上 `git push`：`http.extraHeader` 方式**不行**（报 `could not read Username`），必须用 URL 内嵌 `https://x-access-token:$TOKEN@github.com/...`（TOKEN 从 `/opt/mcp-gw/env` 读，不落屏）。
-- ★ 经 `vps.sh` 传 heredoc 有坑：本地单引号包裹的整串里不能再出现 `<<'EOF'` 的单引号；提交信息这类多行文本**先写本地文件、base64 上传到 /tmp、再 `git commit -F`**。
+The CIs of the three cards are not green in one go: 11d-2 is green in the first round; 11d-3 is red in the first round (sealed `copy`) → green after repair; 11d-4 is red in the first round (the resource string of a language is omitted, caused by me) → red in the second round (the types of `PeakWindow` and `PriceWindowSpec` do not match) → green in the third round. **Next card: P2-01** (Tool surface assembly 6→1 + assistant parsing single point, pure refactoring with zero behavior changes).
 
 ---
 
-## P2-02 完成记录（2026-10-02，PR #22 / squash `4e68d9b6`，**CI 首轮即绿**）
+## P2-01 completed record (2026-10-02, PR #21 / squash `7a76c2c8`, **CI green in the first round**)
 
-**目标**：`Assistant.disabledLocalTools: Set<String>`（默认空 = 回退现状）；落点 `LocalTools.getTools()` 末尾唯一收口点；UI 在 `AssistantLocalToolPage` 逐项开关。**红线**：空集时逐字节等价。
+Pure refactoring, zero behavioral changes. Two single points, P2-02 / P2-04 / P2-06 are used.
 
-### 交付
-- **数据模型**：`Assistant.disabledLocalTools: Set<String> = emptySet()`，**追加在最后**（本项目「新字段不得移动既有字段位置」约定）。
-  - 标注 `@EncodeDefault(EncodeDefault.Mode.NEVER)`：`JsonInstant` 虽是 `encodeDefaults = true`，但该字段取默认值时不写入 → 既有助手持久化 JSON **逐字节不变**。**探针实测**：空默认 `{"a":1}`（字段不出现）/ 非默认出现 / 缺失取默认。
-- **收口点**：`LocalTools.getTools(options, invocationContext, disabledToolNames = emptySet())`，在 `needsApproval` 映射之前 `LocalToolFilter.removeDisabled(tools, disabledToolNames)`。
-  - **空集 = 完全不动**（不 mutate，直接返回原列表）⇒ 工具面逐字节等价。
-  - **原地删除**（非新列表）：因为 `workflow_create` 在同一方法内以 `knownToolNamesProvider = { tools.map { it.name } }` 闭包捕获了**同一个列表**，必须让它也看到过滤后的集合（否则会把已关闭的工具名当「已知工具」）。
-- **纯逻辑**：`LocalToolFilter`（无 Android 依赖，裸 JVM 可测）；`ToolSurfaceResolver.resolve()` 透传 `assistant.disabledLocalTools`。
-- **UI**：`AssistantLocalToolPage` 末尾新增「Individual tools / 逐工具开关」区块，每个工具一行 Switch；工具名**从活的 `LocalTools.getTools(assistant.localTools)` 枚举**（不硬编码表）⇒ 与实际下发给模型的工具面**不可能漂移**。新增 2 条字符串（`values/` + `values-zh/`，其余语言回退英文；各语言条数本就不齐，无一致性校验）。
-- **单测**：`LocalToolsFilterTest`（6，纯 JVM：空集同实例 / 删除 / 保序 / 未知名忽略 / 全删空 / 幸存者同一性）；`AssistantDisabledToolsSerializationTest`（2：默认不写 key；非默认可回环）。合计 +8。
+### ① Tool face assembly 6 → 1
 
-### 验证硬证据
-- CI 双 run 全绿：push `36990371044` + PR `36990406189`。
-- artifact `unit-test-report`：全仓 **2004 tests / 0 failures / 0 skipped**（较 P2-01 的 1996 +8）；`LocalToolsFilterTest` 6/0/0、`AssistantDisabledToolsSerializationTest` 2/0/0。
-- 本地 stub + smoke harness：真 `LocalToolFilter.kt` / `ToolSurfaceResolver.kt` + 真测试编译通过，**6/6 绿**；具名实参 `options=/invocationContext=/disabledToolNames=` 对得上签名。
+The original six `localTools.getTools(assistant.localTools, …)` call points (WorkflowEngine / CronJobWorker / ChatService fast path / ChatService rerun / ChatService regular round / ChatToolFactory) each have **handwritten** `ToolInvocationContext`. T-04, T-09, `show_image` modal repair requires changing 4~5 literals each time, and if one is missed, it will drift.
 
-### 已知取舍
-- 该开关只覆盖 **local 工具**（`getTools` 出口）；MCP / workspace / cold-memory / skill / compaction 等更宽的 chat 面不在本卡范围（与 P2-01「未统一的 2 处装配点」同一理由）。
-- UI 枚举用 `getTools(assistant.localTools)`（默认空 deny-list）以获得**完整**工具清单；被关闭的工具仍需展示才能被重新打开。
+- ✨ `data/ai/ToolSurfaceResolver.kt`: `resolve()` is the **only** caller of `LocalTools.getTools` in the whole app; `chatContext` / `fastPathContext` / `headlessContext` / `contextless` is the only entrance to the real call point to construct the context.
+- ✨ `data/ai/tools/ToolInvocationContexts.kt`: The only source of context **field values**; **only eats basic types** (does not rely on `Assistant`/`Model`), so it can be tested on a bare JVM.
 
-**下一卡 = P2-04**（子 agent 独立工具库 + T-09 语义升级；依赖 P2-01 的助手解析单点）。
+**grep evidence**: `grep -rn "localTools.getTools(" app` → only 1 hit, within resolver. Three context shapes **Field-by-field reproduction** (with fast-path's `isHeadless=false`, default `modelCanSeeImages=true`, and "model cannot see schema" path without model-derived flag).
+
+### ② Assistant Analysis More → 1
+
+✨ `data/ai/AssistantResolver.kt`: `byId` / `current` / `forConversation` / `forWorkflow`, `forWorkflow` absorbs the "persistent authoringId → scan the first assistant with Workflows" of the workflow engine and returns the `Source` (so the condition of "note the details loudly" is accurately retained).
+
+- `Settings.getCurrentAssistant` / `getAssistantById` / `findAssistantById` Three extensions **changed to delegates** → This alone brings ~40 UI call points into the same implementation.
+- The engine side is rerouted one by one: ChatService ×5, ChatList, SubAgentEngine ×2, CronJobWorker, WorkflowEngine, ConversationRoutes ×2, AssistantDetailVM ×2, DoctorChecks.
+- ★ The semantic difference is made explicit: `getAssistantById` is nullable, while `getAssistantById(id) ?: getCurrentAssistant()` will **silently change to another assistant**; now this difference is reflected in the API (`byId` vs `forConversation().assistant`) and is no longer an accident at each call point.
+
+### Verification (hard evidence)
+
+- **CI run `36987557848` (push) / `36987647048` (PR) double green, 14 steps full success**.
+- Single test report actual pull check (artifact `unit-test-report`): full warehouse **1996 tests / 0 failures / 0 skipped**; three new categories are counted category by category - `ToolSurfaceResolverTest` 5, `AssistantResolverTest` 6, `ToolInvocationContextsTest` 6 (total 17).
+- ★ **Local kotlinc harness** (new construction method): Use **faithful stub** (Tool/Model/Assistant/Settings/LocalTools, signature copies the real source code) to compile two real resolver files + three real test files, plus one **harness-only `SmokeCalls.kt`, line by line reproduction of the real call point (Android Coupling, local compilation is not possible) The calling shape** - named arguments and overloading are all included. Result: **17/17 Green, smoke file compiles passed** ⇒ Every parameter name/overload used in the call point does exist.
+- ★ Harness caught 1 true error: In `AssistantResolverTest`, I wrote the expectation of `current(assistants, unknown id)` as the second assistant, but it is actually the **first** (secret semantics).
+
+### Intentionally not covered (written in PR)
+
+`ChatService` still has two assembly points in the wide chat surface (workspace/cold-memory/skill/MCP/compaction) overlaid on the local surface. To unify them, four real behavioral differences (search gating, MCP illegal name processing, progressive directory, compaction) need to be parameterized - then it is not a zero-risk refactoring, leaving it to subsequent cards.
+
+### Construction method precipitation
+
+- **stub + smoke compilation method**: Android coupling files (ChatService, etc.) cannot be compiled locally, but by replacing the true dependencies of the **new files** with faithful stubs, and then using a smoke file to copy the calling shape, errors such as "import/overloading/named arguments" can be swept away locally without burning CI rounds.
+- **Patcher Discipline**: Use the python script `(file, old, new, count)` + **count assertion** to modify existing files. Read the entire file before modifying it and then write it to disk after modifying it. If there is a mismatch, the entire batch will not be written. This eliminates half-way reconstruction.
+- ★ `git push` on VPS: `http.extraHeader` method **does not work** (reports `could not read Username`), must use URL embedded `https://x-access-token:$TOKEN@github.com/...`(TOKEN to read from `/opt/mcp-gw/env` without screen drop).
+- ★ There is a pitfall when passing heredoc through `vps.sh`: the single quote `<<'EOF'` cannot appear in the entire string wrapped in local single quotes; multi-line text such as submission information is first written to the local file, base64 uploaded to /tmp, and then `git commit -F`**.
 
 ---
 
-## P2-04 完成记录（2026-10-02，PR #23 / squash `0526e975`，**CI 首轮即绿**）
+## P2-02 completed record (2026-10-02, PR #22 / squash `4e68d9b6`, **CI green in the first round**)
 
-**目标**：`SubAgentProfile` 带**自己的工具面**（可含父未启用的本地工具与 MCP），把子 agent 的约束语义从「子 ⊆ 父」升级为「**无头安全底线**」——只有逐次确认类 / 隐私类 / UI 绑定类工具谁都不可无人值守跑，父子关系不再是上限。
+**Target**: `Assistant.disabledLocalTools: Set<String>` (default empty = fallback to status quo); the landing point is the only closing point at the end of `LocalTools.getTools()`; the UI is switched item by item in `AssistantLocalToolPage`. **Red line**: byte-by-byte equivalent when empty set.
 
-### 本轮拍板的三个口径（用户确认）
+### deliver
+- **Data model**: `Assistant.disabledLocalTools: Set<String> = emptySet()`, **appended at the end** (this project's "new fields must not move existing field positions" convention).
+  - Annotation `@EncodeDefault(EncodeDefault.Mode.NEVER)`: Although `JsonInstant` is `encodeDefaults = true`, the default value of this field is not written → The existing helper persists JSON **unchanged byte by byte**. **Probe actual measurement**: empty default `{"a":1}` (field does not appear) / non-default appears / defaults if missing.
+- **Closing point**: `LocalTools.getTools(options, invocationContext, disabledToolNames = emptySet())`, before `needsApproval` mapping `LocalToolFilter.removeDisabled(tools, disabledToolNames)`.
+  - **Empty set = No action at all** (No mutate, return the original list directly) ⇒ The tool surface is equivalent byte by byte.
+  - **Delete in place** (not a new list): Because `workflow_create` captures the **same list** with the `knownToolNamesProvider = { tools.map { it.name } }` closure in the same method, it must also see the filtered collection (otherwise it will treat the closed tool names as "known tools").
+- **Pure logic**: `LocalToolFilter` (no Android dependencies, bare JVM testable); `ToolSurfaceResolver.resolve()` transparently transmits `assistant.disabledLocalTools`.
+- **UI**: Add an "Individual tools / tool-by-tool switch" block at the end of `AssistantLocalToolPage`, with one line for each tool Switch; the tool name **comes from the live `LocalTools.getTools(assistant.localTools)` enumeration** (not a hard-coded table) ⇒ and the actual tool surface sent to the model cannot drift**. Added 2 new strings (`values/` + `values-zh/`, other languages ​​fall back to English; the number of strings in each language is not consistent, and there is no consistency check).
+- **Single test**: `LocalToolsFilterTest` (6, pure JVM: empty set is the same as instance/delete/preserve order/unknown ignore/all delete empty/survivor identity); `AssistantDisabledToolsSerializationTest` (2: key is not written by default; non-default can be looped). Total +8.
 
-| 问题 | 决定 |
+### Verify hard evidence
+- CI double run all green: push `36990371044` + PR `36990406189`.
+- artifact `unit-test-report`: Full **2004 tests / 0 failures / 0 skipped** (+8 from 1996 in P2-01); `LocalToolsFilterTest` 6/0/0, `AssistantDisabledToolsSerializationTest` 2/0/0.
+- Local stub + smoke harness: true `LocalToolFilter.kt` / `ToolSurfaceResolver.kt` + true test compilation passed, **6/6 green**; the named actual parameters `options=/invocationContext=/disabledToolNames=` match the signature.
+
+### Known trade-offs
+- This switch only covers **local tools** (`getTools` exit); wider chat surfaces such as MCP / workspace / cold-memory / skill / compaction are not within the scope of this card (the same reason as P2-01 "2 ununified assembly points").
+- UI enumeration uses `getTools(assistant.localTools)` (default empty deny-list) to get a **complete** tool list; closed tools still need to be displayed before they can be reopened.
+
+**Next card = P2-04** (sub-agent independent tool library + T-09 semantic upgrade; relies on P2-01's assistant parsing single point).
+
+---
+
+## P2-04 completed record (2026-10-02, PR #23 / squash `0526e975`, **CI green in the first round**)
+
+**Goal**: `SubAgentProfile` brings **its own tool surface** (which can include local tools and MCP that are not enabled by the parent), and upgrades the constraint semantics of the child agent from "child ⊆ parent" to "**headless security bottom line**" - only sequential confirmation/privacy/UI binding tools cannot be run unattended, and the parent-child relationship is no longer the upper limit.
+
+### The three calibers of this round’s decision (confirmed by the user)
+
+| question | Decide |
 |---|---|
-| 底线生效范围 | **守红线**：仅当「父助手开了 `enableSubAgentToolSurface`」**或**「该 profile 配了自己的工具面」时套底线；两者都不满足 = 今天不过滤（逐字节等价） |
-| profile 字段范围 | 只加 `localTools` + `disabledLocalTools` + `mcpServers`（技能 / 工作区 / 记忆 / 命名空间留给 P2-06 的 `AgentDefinition`） |
-| UI 归属 | 本卡**纯引擎 + 数据 + 单测，不做 UI**；配置界面由 P2-06 专家库统一做；真机实测放到最后一起深度测试 |
+| Bottom line effective range |  |
+| profile field range | Only add `localTools` + `disabledLocalTools` + `mcpServers` (skills/workspace/memory/namespace are left to `AgentDefinition` of P2-06) |
+| UI ownership | This card** is pure engine + data + single test, no UI**; the configuration interface is unified by the P2-06 expert library; the real machine test is put into the last in-depth test |
 
-### 交付
+### deliver
 
-- **数据模型**：`SubAgentProfile` 追加 3 个**可空**字段（末尾、「新字段不得移动既有字段位置」），`null` = 沿用父（= 今天）：
+- **Data model**: `SubAgentProfile` appends 3 **nullable** fields (at the end, "new fields must not move existing field positions"), `null` = inherit from parent (= today):
   ```kotlin
   @EncodeDefault(EncodeDefault.Mode.NEVER)
   @Serializable(with = LenientLocalToolListSerializer::class)
@@ -506,639 +506,639 @@ P2-05(调色板) 服务于 P2-06 的 UI
   @EncodeDefault(EncodeDefault.Mode.NEVER)
   val mcpServers: Set<Uuid>? = null,
   ```
-  `@EncodeDefault(NEVER)` ⇒ 既有 profile 持久化 JSON 逐字节不变（`JsonInstant` 是 `encodeDefaults = true`）。**探针实测**：可空属性 + 自定义 `KSerializer` 可编译并工作；取默认值时 key 不写出、非默认写出、缺失 key 解码取默认。
-- **✨ `subagent/SubAgentSurface.kt`（新）**：`resolveChildAssistant(parent, profile)` —— 三字段全 null / 无 profile / 无父助手 ⇒ 返回 `null`（= 原样继承父助手）；否则合成一个子助手（**id 与所有非工具字段沿用父**，只覆写三个工具面字段）。冻结记录从 `SubAgentToolSurface` 移到这里并长出 `assistant` 槽：`FrozenSurface(assistant?, requested?)` + `freeze / release / frozenFor / assistantFor / apply / clearAll`。`apply` 逐工具跑底线。
-- **`SubAgentToolSurface.kt` 重写为纯策略**：只剩 `UI_BOUND_TOOL_NAMES` / `PRIVACY_SENSITIVE_TOOL_NAMES` / `INTERNAL_TOOL_PREFIX` / `ASK_USER_TOOL_NAME` / `denialReason` / `isDenied` / `safeNames`。命中顺序未动：`subagent_` 前缀 → `ask_user` → UI 绑定类 → `NO_ALWAYS_ALLOW` → 隐私类。
-- **`SubAgentEngine.executeRun`**：算一次 `parentAssistant`，再 `childAssistant = SubAgentSurface.resolveChildAssistant(parentAssistant, profile)`；冻结条件改为 `freezeToolSurface || childAssistant != null`；`requested` 仍**只由** `enableSubAgentToolSurface` 门控（那个参数的 schema 只在该开关打开时才描述给模型）；`finally` 改 `SubAgentSurface.release(conv.id)`（释放无条件、未写记录时是 no-op）。
-- **`ChatService` 两处装配点**（rerun / 常规回合）：各引入 `val surfaceAssistant = SubAgentSurface.assistantFor(conversationId) ?: assistant`，本地工具 / workspace / skills / coldMemory / compaction / `toolSurfaceMode` 全改读 `surfaceAssistant`；MCP 改**条件重载**（继承子继续走全局当前助手口径，只有显式带面的子才按自己的 `mcpServers` 解析）；末尾改 `SubAgentSurface.apply`。
-- **`McpManager`**：抽出 `private fun availableToolsFor(assistant)`，新增 `getAllAvailableTools(assistant: Assistant)` 重载；**无参重载行为逐字节不变**（仍用 `settings.getCurrentAssistant()`）。这是 P2-01 之后仍然存在的「MCP 按全局当前助手过滤」怪癖的定向修复，不动既有调用者。
-- **单测**：`SubAgentSurfaceTest` **26 例**（子面合成 9 + 冻结注册表 14 + 持久化 3）；`SubAgentToolSurfaceTest` 从 19 例裁为**纯策略 7 例**（注册表测试整体搬进 `SubAgentSurfaceTest`）。净 +14。
+  `@EncodeDefault(NEVER)` ⇒ Existing profile persists JSON byte-for-byte unchanged (`JsonInstant` is `encodeDefaults = true`). **Probe measurement**: Nullable attributes + custom `KSerializer` can compile and work; when taking the default value, the key is not written out, non-default is written out, and if the key is missing, the default is used for decoding.
+- **✨ `subagent/SubAgentSurface.kt` (new)**: `resolveChildAssistant(parent, profile)` - all three fields are null / no profile / no parent assistant ⇒ Return `null` (= inherit the parent assistant as is); otherwise synthesize a child assistant (**id and all non-tool fields inherit the parent**, only overwrite the three tool surface fields). Freeze records moved here from `SubAgentToolSurface` and grew out of `assistant` slot: `FrozenSurface(assistant?, requested?)` + `freeze / release / frozenFor / assistantFor / apply / clearAll`. `apply` runs the bottom line tool by tool.
+- **`SubAgentToolSurface.kt` rewritten to pure strategies**: only `UI_BOUND_TOOL_NAMES` / `PRIVACY_SENSITIVE_TOOL_NAMES` / `INTERNAL_TOOL_PREFIX` / `ASK_USER_TOOL_NAME` / `denialReason` / `isDenied` / `safeNames` left. The hit order remains unchanged: `subagent_` prefix → `ask_user` → UI binding class → `NO_ALWAYS_ALLOW` → privacy class.
+- **`SubAgentEngine.executeRun`**: Count `parentAssistant` once, and then `childAssistant = SubAgentSurface.resolveChildAssistant(parentAssistant, profile)`; the freezing condition is changed to `freezeToolSurface || childAssistant != null`; `requested` is still **only made by** `enableSubAgentToolSurface` Gating (the schema of that parameter is only described to the model when the switch is turned on); `finally` changes to `SubAgentSurface.release(conv.id)` (no-op when releasing unconditionally and unwritten records).
+- **`ChatService` two assembly points** (rerun / regular round): each introduces `val surfaceAssistant = SubAgentSurface.assistantFor(conversationId) ?: assistant`, local tool / workspace / skills / coldMemory / compaction / `toolSurfaceMode` and fully changes to read `surfaceAssistant`; MCP Change **Conditional Overloading** (inherited children continue to use the global current assistant caliber, only explicit children will be parsed according to their own `mcpServers`); change `SubAgentSurface.apply` at the end.
+- **`McpManager`**: Extract `private fun availableToolsFor(assistant)`, and add `getAllAvailableTools(assistant: Assistant)` overload; **The parameterless overload behavior remains unchanged byte by byte** (still use `settings.getCurrentAssistant()`). This is a targeted fix for the "MCP filters by global current assistant" quirk that still exists after P2-01, and does not affect existing callers.
+- **Single test**: `SubAgentSurfaceTest` **26 cases** (subsurface synthesis 9 + frozen registry 14 + persistence 3); `SubAgentToolSurfaceTest` was reduced from 19 cases to **pure strategy 7 cases** (the entire registry test was moved into `SubAgentSurfaceTest`). Net +14.
 
-### 验证硬证据
+### Verify hard evidence
 
-- **CI 双 run 全绿**：push `36994667922` + PR `36994695964`，均 `BUILD SUCCESSFUL`，`:app:testDebugUnitTest` 在列。
-- artifact `unit-test-report` 实拉核对：全仓 **2018 tests / 0 failures / 0 skipped**（较 P2-02 的 2004 **+14**）。逐类：`SubAgentSurfaceTest` 26/0/0、`SubAgentToolSurfaceTest` 7/0/0（旧 19）。
-- **本地 kotlinc harness**（`p204/harness.py`）：忠实 stub + 真 `SubAgentRun.kt` / `SubAgentToolSurface.kt` / `SubAgentSurface.kt` / `ToolApprovalDefaults.kt` / `Json.kt` + 真两个测试文件 ⇒ **`OK (33 tests)`**（26 + 7），退出码 0。
+- **CI double run all green**: push `36994667922` + PR `36994695964`, both `BUILD SUCCESSFUL`, `:app:testDebugUnitTest` is listed.
+- artifact `unit-test-report` actual pull check: **2018 tests / 0 failures / 0 skipped** across the warehouse (compared to 2004 **+14** in P2-02). Class by class: `SubAgentSurfaceTest` 26/0/0, `SubAgentToolSurfaceTest` 7/0/0 (old 19).
+- **Local kotlinc harness** (`p204/harness.py`): true stub + true `SubAgentRun.kt` / `SubAgentToolSurface.kt` / `SubAgentSurface.kt` / `ToolApprovalDefaults.kt` / `Json.kt` + true two test files ⇒ **`OK (33 tests)`**(26 + 7), exit code 0.
 
-### 残留引用核对
+### Residual citation checking
 
-- `grep` 全仓：`SubAgentToolSurface.apply/freeze/release/frozenFor/clearAll/FrozenSurface` **0 命中**；策略调用只剩 `SubAgentTools.kt:212/217`（`isDenied` / `denialReason`）与 `SubAgentEngine.kt`（`safeNames`）。
+- `grep` full position: `SubAgentToolSurface.apply/freeze/release/frozenFor/clearAll/FrozenSurface` **0 hits**; the only remaining policy calls are `SubAgentTools.kt:212/217` (`isDenied` / `denialReason`) and `SubAgentEngine.kt` (`safeNames`).
 
-### 工法沉淀
+### Construction method precipitation
 
-- **`@EncodeDefault(NEVER)` + 可空 + 自定义序列化器**的组合先用一次性 probe 在 VPS 上跑通再接生产（省掉一轮 CI）。
-- **patch 器锚点要防「子串误伤」**：`addAll(createWorkspaceToolsIfReady(...))` 在 8 空格与 20 空格缩进处各出现一次，纯子串匹配会命中 2 处 ⇒ 锚点带前导 `\n` 与精确缩进。计数断言再次救场（`expected 1, found 2` → 整批不写）。
-- **harness 的三个坑**：① 一个文件不能含两个 `package`；② 编真 `ai/core/Tool.kt` 会触发 kotlinx.serialization **编译器插件内部错误**（其 `execute` 用到 `UIMessagePart`），止损办法就是把它也换成 stub；③ 漏 stub 的引用会以「unresolved reference」形式暴露，逐个补齐即可。
-- ★ 堆叠 PR 陷阱（继承 P2-11d-4 教训）：本卡直连 master，无堆叠，CI 首轮即触发。
+- The combination of **`@EncodeDefault(NEVER)` + nullable + custom serializer** uses a one-time probe to run on the VPS before connecting to production (save a round of CI).
+- **The patcher anchor point must prevent "substring accidental injury"**: `addAll(createWorkspaceToolsIfReady(...))` appears once at the 8-space and 20-space indentation. Pure substring matching will hit 2 places ⇒ The anchor point has the leading `\n` and the exact indentation. Counting assertions come to the rescue again (`expected 1, found 2` → the entire batch is not written).
+- **Three pitfalls of **harness**: ① One file cannot contain two `packages`; ② Compiling `ai/core/Tool.kt` will trigger kotlinx.serialization **Compiler plug-in internal error** (its `execute` uses `UIMessagePart`), the way to stop the loss is to replace it with a stub; ③ Missing stub references will be "unresolved" Reference" is exposed in the form and can be completed one by one.
+- ★ Stacked PR trap (inherited from the lessons of P2-11d-4): This card is directly connected to the master, there is no stacking, and the CI is triggered in the first round.
 
-**下一卡 = P2-06**（专家定义：`AgentDefinition` Room 实体 + `subagent_*` 管理工具 + 专家库 UI；依赖 P2-01 的助手解析单点，并把 P2-04 的三个字段收编进专家定义）。
+**Next card = P2-06** (Expert definition: `AgentDefinition` Room entity + `subagent_*` management tool + expert library UI; rely on the assistant of P2-01 to parse the single point, and incorporate the three fields of P2-04 into the expert definition).
 
 ---
 
-## P2-06 专家定义 —— 拆卡与口径（2026-10-02 拍板）
+## P2-06 Expert Definition - Card Removal and Caliber (2026-10-02 Final decision)
 
-**三个口径（用户确认）**
-1. **库落点**：独立 Room 库文件 `agent_definitions.db`（仿 P2-11c 的 `usage_ledger.db`）。零 `AppDatabase` 迁移风险（identity hash 只有 Room 编译器能产出 ⇒ 并入主库必烧 CI 轮次）；代价＝不进聊天备份导入/恢复链路。**注意与账本的区别：定义是用户数据**，形状变了要写真迁移，不能丢库重建。
-2. **拆 3 个 PR**：
-   - **P2-06a**（已合并）数据层 + 「定义 → 助手」合成器 + 名字解析器 —— **纯加法**
-   - **P2-06b** 切换真相源（**废弃** DataStore `subAgents`）+ `subagent_create/update/delete` + `ALWAYS_ASK` + `agent_runs` 审计（`kind=agent_def_write`）
-   - **P2-06c** 专家库 UI 完整化（工具面 / MCP / skills / 命名空间选择器）+ D9 命名空间接线
-3. **旧 profile**：**直接废弃** DataStore 的 `subAgents` key，只认新库（旧的需要手工重建）。
+**Three calibers (user confirmed)**
+1. **Library placement**: Independent Room library file `agent_definitions.db` (imitation of P2-11c’s `usage_ledger.db`). Zero `AppDatabase` migration risk (identity hash can only be generated by Room compiler ⇒ CI rounds must be burned when merged into the main library); cost = no chat backup import/restore link. **Note the difference from the ledger: the definition is user data**. If the shape changes, it must be migrated and the database cannot be lost and rebuilt.
+2. **Split 3 PRs**:
+   - **P2-06a** (merged) data layer + Definition → Helper compositor + name parser - **Pure Addition**
+   - **P2-06b** Switch truth source (**Deprecated** DataStore `subAgents`) + `subagent_create/update/delete` + `ALWAYS_ASK` + `agent_runs` Audit (`kind=agent_def_write`)
+   - **P2-06c** Expert library UI completion (tool surface / MCP / skills / namespace selector) + D9 namespace wiring
+3. **Old profile**: **Directly obsolete** DataStore's `subAgents` key, only recognizes new libraries (old ones need to be rebuilt manually).
 
-## P2-06a 完成记录（2026-10-02，PR #24 / squash `b0fc4972`，**CI 首轮即绿**）
+## P2-06a completed record (2026-10-02, PR #24 / squash `b0fc4972`, **CI green in the first round**)
 
-**纯加法**：8 个新文件 + `DataSourceModule.kt` **+11 行**（3 个 `single`）。`SubAgentProfile` / `Settings.subAgents` 本卡不碰。
+**Pure addition**: 8 new files + `DataSourceModule.kt` **+11 lines** (3 `single`). `SubAgentProfile` / `Settings.subAgents` This card does not touch.
 
-### 交付
-| 文件 | 行 | 作用 |
+### deliver
+| document | OK | effect |
 |---|---|---|
-| `data/agentdef/AgentDefinition.kt` | 117 | `@Entity("agent_definitions")`；`localTools`/`disabledLocalTools`/`mcpServers` 沿用 P2-04 的 **null = 继承父**，扩到 `skills` 与 D9 `slug`；id 一律存 **字符串**（不引入实验性 uuid 类型、不钉死序列化器） |
-| `data/agentdef/AgentNamespace.kt` | 96 | D9 slug / 路径纯函数 |
-| `data/agentdef/AgentDefinitionConverters.kt` | 39 | `@TypeConverter`：`List<LocalToolOption>?` / `Set<String>?` ↔ TEXT |
-| `data/agentdef/AgentDefinitionDao.kt` | 50 | CRUD；名字 `COLLATE NOCASE`（与解析器同一套「同名」定义）。★ DAO 方法**不能带 Kotlin 默认实参**（Room 生成的是 override，走不到接口的 `$default` 合成） |
-| `data/agentdef/AgentDefinitionDatabase.kt` | 50 | 独立库 `agent_definitions.db`，version 1，`@TypeConverters` |
-| `data/agentdef/AgentDefinitionRepository.kt` | 148 | 一份缓存伺候两类消费者：UI 要 `StateFlow`，`LocalTools.getTools` **不是 suspend** ⇒ `snapshotBlocking()`（先例＝`BrowserPreferences.snapshotBlocking()`）。`AppScope` 预热，启动期异常只让缓存留空、**不吞 CancellationException** |
-| `data/agentdef/AgentDefinitionResolver.kt` | 63 | 从 `SubAgentProfileResolver` 移植，契约与失败文案不变 |
+| `data/agentdef/AgentDefinition.kt` | 117 | `@Entity("agent_definitions")`; `localTools`/`disabledLocalTools`/`mcpServers` follows the **null = inherit parent** of P2-04, and extends to `skills` and D9 `slug`; id always stores **string** (no experimental uuid type is introduced, no serializer is nailed) |
+| `data/agentdef/AgentNamespace.kt` | 96 | D9 slug / path pure function |
+| `data/agentdef/AgentDefinitionConverters.kt` | 39 | `@TypeConverter`: `List<LocalToolOption>?` / `Set<String>?` ↔ TEXT |
+| `data/agentdef/AgentDefinitionDao.kt` | 50 | CRUD; name `COLLATE NOCASE` (same set of "same name" definitions as the parser). ★ DAO methods** cannot take Kotlin default actual parameters** (Room generates override, which cannot be synthesized by `$default` of the interface) |
+| `data/agentdef/AgentDefinitionDatabase.kt` | 50 | Standalone library `agent_definitions.db`, ​​version 1, `@TypeConverters` |
+| `data/agentdef/AgentDefinitionRepository.kt` | 148 | One cache serves two types of consumers: UI requires `StateFlow`, `LocalTools.getTools` **not suspend** ⇒ `snapshotBlocking()` (precedent = `BrowserPreferences.snapshotBlocking()`). `AppScope` warms up, exceptions during startup only leave the cache empty, and **does not swallow CancellationException** |
+| `data/agentdef/AgentDefinitionResolver.kt` | 63 | Ported from `SubAgentProfileResolver`, the contract and failure text remain unchanged |
 | `data/agentdef/AgentDefinitionSynthesis.kt` | 53 | `toAssistant(parent)` |
 
-### 关键决策
-- **序列化复用 `LenientLocalToolListSerializer`**（与 `Assistant.localTools` 同一个）⇒ 两处编码不可能漂移；未知工具子类**逐元素丢弃**而不是整行读不出；`null`（继承）绝不回环成「空」。
-- **合成器故意不覆盖** `id` / `systemPrompt` / `chatModelId`：① `id` —— 派生助手从不落库，保留父 id 可让任何误查仍命中真实助手（否则静默回退全局当前助手）；② `systemPrompt` —— 引擎已把专家提示词前置到 task（#36 起），再设一次＝重复投递；③ `chatModelId` —— 优先级归 `resolveSubAgentModel`（显式 `model_id` > 专家 > 父），重写会多出第二个写错的地方。
-- **slug 是路径**：不允许任何点号（`..` 拼不出来）、不允许分隔符、长度受限；**输入里的连字符是分隔符而非字面量**（否则 `Deep -- Research` 与 `Deep - Research` 会变成两个命名空间）。全中文名 slug 为空 ⇒ 返回 `""` 让调用方问用户，绝不编一个（两个专家悄悄共用命名空间会互相污染记忆文件）。
-- `coldMemoryDir = agents/<slug>/memory`，**在父的工作区内**（workspaceId 继承），且在父未开冷记忆时**完全惰性**。
+### key decisions
+- **Serialization reuse `LenientLocalToolListSerializer`** (the same one as `Assistant.localTools`) ⇒ It is impossible for the two encodings to drift; unknown tool subclasses are **discarded element by element** rather than the entire line being unreadable; `null` (inherited) will never loop back to "null".
+- **The synthesizer deliberately does not overwrite** `id` / `systemPrompt` / `chatModelId`: ① `id` - the derived assistant is never dropped into the library, and retaining the parent id allows any mischeck to still hit the real assistant (otherwise, it will silently fall back to the global current assistant); ② `systemPrompt` - the engine has prefixed the expert prompt word to the task (from #36), set it again = repeated delivery; ③ `chatModelId` - priority belongs to `resolveSubAgentModel` (explicit `model_id` > expert > parent), rewriting will result in a second wrong place.
+- **slug is the path**: no dots are allowed (`..` cannot be spelled out), no separators are allowed, and the length is limited; **hyphens in the input are separators rather than literals** (otherwise `Deep -- Research` and `Deep - Research` will become two namespaces). The full Chinese name slug is empty ⇒ Return `""` Let the caller ask the user and never compile one (two experts secretly sharing the namespace will pollute each other's memory files).
+- `coldMemoryDir = agents/<slug>/memory`, **in the parent's workspace** (workspaceId inheritance), and **completely inert** when the parent does not enable cold memory.
 
-### 验证硬证据
-- **CI 双 run 全绿**：push `36998859171` + PR `36998874929`，**首轮即绿**（KSP 接受了实体/DAO/DB，DI 装配成立）。
-- artifact `unit-test-report`：全仓 **2055 tests / 0 failures / 0 skipped**（P2-04 的 2018 **+37**）。逐类：`AgentDefinitionResolverTest` 9、`AgentNamespaceTest` 10、`AgentDefinitionSynthesisTest` 11、`AgentDefinitionConvertersTest` 7。
-- **本地 kotlinc harness**（`p206/harness.py`）：真 7 个 main 文件 + `utils/Json.kt` + 4 个真测试 ⇒ **`OK (37 tests)`**。`AgentDefinitionDatabase.kt` 不在 harness 内（要 `androidx.room.Room`/`RoomDatabase`/`Context`/`SQLiteConfiguration`），12 行接线交 CI。
+### Verify hard evidence
+- **CI double run fully green**: push `36998859171` + PR `36998874929`, **Green in the first round** (KSP accepted entity/DAO/DB, DI assembly was established).
+- artifact `unit-test-report`: **2055 tests / 0 failures / 0 skipped** across the warehouse (2018 **+37** for P2-04). Class by class: `AgentDefinitionResolverTest` 9, `AgentNamespaceTest` 10, `AgentDefinitionSynthesisTest` 11, `AgentDefinitionConvertersTest` 7.
+- **Local kotlinc harness** (`p206/harness.py`): true 7 main files + `utils/Json.kt` + 4 true tests ⇒ **`OK (37 tests)`**. `AgentDefinitionDatabase.kt` is not in the harness (requires `androidx.room.Room`/`RoomDatabase`/`Context`/`SQLiteConfiguration`), 12 lines of wiring are connected to CI.
 
-### 顺带修掉的坑
-- `LocalToolOption.TimeInfo` 的真实 `@SerialName` 是 **`time_info`**（旧探针里的 `time` 是探针自造的 stub）⇒ 编码断言一开始写错，harness 抓出。
-- 反引号函数名里**不能出现 `.`**（`` `.. cannot be spelled` `` 直接编译失败）。
-- `slugify` 第一版把输入里的 `-` 当字面量，`"Deep -- Research"` → `deep----research`；已改为「连字符即分隔符」，补 3 条断言。
-- `room-common.jar`（/opt/kt/lib）**已含**全部所需注解（`Entity/Dao/Query/ColumnInfo/Index/PrimaryKey/Insert/OnConflictStrategy/TypeConverter/Database`）；但**不含** `RoomDatabase`/`Room`，所以 `AgentDefinitionDatabase.kt` 本地编不了。
+### The hole that was repaired by the way
+- The real `@SerialName` of `LocalToolOption.TimeInfo` is **`time_info`** (the `time` in the old probe is the stub created by the probe) ⇒ The encoding assertion was written incorrectly at the beginning, and harness caught it.
+- `.`** cannot appear in the backtick function name (`` `.. cannot be spelled` `` direct compilation fails).
+- The first version of `slugify` treats the `-` in the input as a literal, `"Deep -- Research"` → `deep----research`; it has been changed to "the hyphen is the separator", and 3 assertions have been added.
+- `room-common.jar` (/opt/kt/lib) **contains** all required annotations (`Entity/Dao/Query/ColumnInfo/Index/PrimaryKey/Insert/OnConflictStrategy/TypeConverter/Database`); but **does not** `RoomDatabase`/`Room`, so `AgentDefinitionDatabase.kt` cannot be compiled locally.
 
-**下一卡 = P2-06b**（切换真相源 + `subagent_create/update/delete` + `ALWAYS_ASK` + `agent_runs` 审计 `kind=agent_def_write`）。
-
----
-
-## P2-06b 完成记录（2026-10-02，PR #25 / squash `81b8ad8c`，**CI 首轮双 run 全绿**）
-
-**口径（用户 ask_user 全 A）**：① roster = **扩展现有 `subagent_list` 加 `kind`**(`runs`默认/`experts`/`all`)，**不新增工具**；② 专家的「自有面」= `localTools`/`disabledLocalTools`/`mcpServers` **+ `skills` + D9 `slug`**（命名空间在 06b 即生效）；③ 无头一律拒绝写工具。
-
-**改动面**：23 文件 / **+1547 −630**；8 个全量替换文件 + `patch.py` 27 处外科补丁 + 2 处整块切除 + 1 删除。`p206b/{patch,harness}.py|commit.txt|pr_body.md|mkpr.py`。
-
-### A. 真相源切换
-- `SubAgentEngine` 注入 `AgentDefinitionRepository`，`executeRun` 用 `resolveByName`（**先 refresh 再解析**，不跟写竞态）；`SubAgentProfileResolver` **删除**。
-- **`SubAgentModelResolver` + `resolveSubAgentModel` 从 engine 抽出成独立文件**（105 行，逻辑一字未改）。★动机＝让**纯 JVM harness 能编译解析器与优先级函数**，不必拖 `ChatService` / Koin / `android.util.Log` / 整个 engine 类。`resolveSubAgentModel` 参数由 `SubAgentProfile?` 改 `AgentDefinition?`，其 `modelId` 是 canonical Uuid **字符串** ⇒ 在此 `Uuid.parse`（解析失败 → 退化为「继承」而非让 dispatch 失败）。
-- `SubAgentSurface.resolveChildAssistant/hasOwnSurface` 改吃 `AgentDefinition?`，**overlay 交给 06a 的 `toAssistant`**（表面与同一定义的 dispatch 不可能漂移）；`hasOwnSurface` 纳入 `skills` 与**可用**的 slug（`normalizeSlug != null`）。
-- `SubAgentTools`：dispatch 工具列 enabled 专家；`subagent_list` 加 `kind`。★**`kind` 只在「至少一个专家存在」时才 OFFER** ⇒ 没专家的安装发送的 schema 与 pre-06b 逐字节相同；`kind=runs` 输出也逐字节不变。
-- `PreferencesStore` 5 处删净（key/字段/import/读/写），`Settings.subAgents` 消失（`Settings` 定义就在此文件）。`DoctorChecks` 加**可空** `agentDefinitionRepository`（旧测试路径可编译），`subAgentProfileStatus(List<AgentDefinition>, providers)`。`SettingSubAgentsPage` 机械换源（`definitions` StateFlow + suspend 写；String↔Uuid 在 ModelSelector 处转换）。`AppModule` 三处补 `get()`。
-
-### B. 专家写工具（新文件 `subagent/AgentDefinitionTools.kt`，568 行）
-- `subagent_create/update/delete`：`needsApproval = { true }` + 进 `ALWAYS_ASK`（专家落库即可被 dispatch、删除会改变所有后续 `agent` 名的解析 ⇒ 必须人审）。
-- **每次写开一条 `agent_runs`（`AgentRunKind.AgentDefWrite`）**，成功/失败都 markTerminal；**只存元数据**（op / id / 变更字段名），账本永不存 prompt 文本。
-- 重名（大小写不敏感）在 create/update 直接拒；`update`/`delete` 支持 id **或** name；`update` 走 `repository.update`（行不存在 → `unknown_expert`，陈旧 id 不能复活已删行）。
-- `encodeDefinition`：★**省略是语义**——留在「继承父」的字段**省略而非发 null**，否则模型把对象回读回写时会把「继承」变成「清空」。集合成员**排序**（同一专家逐字节稳定）。
-
-### C. 策略面
-- `AgentRunKind.AgentDefWrite("agent_def_write")`。
-- `HeadlessToolApprovalPolicy` 第 4 组 `EXPERT_WRITE_TOOL_NAMES` + `REFUSED_TOOL_NAMES` 四组并集 + `refusalDetail` 分支（措辞独立）；写工具**入口自守**（`callerContext.isHeadless` → 同款结构化信封），绕过 gate 的直接调用者同样被拒。
-
-### D. 测试
-- `SubAgentSurfaceTest` 重写为 `AgentDefinition` 版；新增 `SubAgentModelPrecedenceTest`(6)；新增 `AgentDefinitionToolsTest`(11，`encodeDefinition` 省略/排序/空数组/与 `Assistant.localTools` 同一词汇 + `findNameClash`)；`SubAgentToolSurfaceTest` 显式列出 3 个新写工具名；`HeadlessToolApprovalPolicyTest` 三组→四组；`DoctorChecksRefreshTest` / `PreferencesStoreTest` 跟随退役；`SubAgentProfileResolverTest` **删除**。
-- ★**写工具的 `execute` lambda 不做单测**（要真 `SettingsStore` + Room，本模块无 Robolectric）——与 MCP 控制工具同例（见 `McpDispatchVisibilityTest` KDoc）；只测抽出的纯函数。
-
-### 验证硬证据
-- **本地 harness `p206b/harness.py`**：真 `kotlinc` + JUnit4，**11 个 stub**（签名抄真源）+ **20 个真源文件** + 3 个真测试 ⇒ **`OK (45 tests)`**（= 28 + 6 + 11）。`AgentDefinitionDatabase.kt` / `SubAgentEngine.kt` 不在 harness 内（要 `androidx.room.Room` / ChatService/Koin/Log），交 CI。
-- **CI 双 run 首轮全绿**：push `37006679989` + PR `37006691568`；合并后 master push `37008006217`。artifact `unit-test-report` 实核 **2060 tests / 0 failures / 0 skipped**（2055 → **+5**）；逐类确认 `SubAgentProfileResolverTest` 已不在报告中。
-- **harness 抓出的真缺陷**：`AgentDefinitionToolsTest`「an expert keeps its own name through an update」第 2 条 `assertNull` 与第 3 条 `assertEquals` 自相矛盾（`findNameClash` 语义正确，是测试笔误）⇒ 改写成 4 条自洽断言。**省下一轮 13 分钟 CI。**
-
-### 新坑 / 手法
-- ★**`grep`/`cut` 管道里嵌 `vps.sh`（= ssh）会吞 stdin**：`find | while read` 循环里第一个 ssh 就把剩余输入吃掉，只上传了 1 个文件 ⇒ 加 ` < /dev/null`。
-- Kotlin `Tool(...)` 的 `execute` 必须是**最后一个参数**（尾随 lambda 语法，测试里 `tool(name)` 依赖它）。
-- 测试文件里 stub 的 `Assistant` 字段要按**测试实际用到的并集**给：`enableSubAgentToolSurface` / `workspaceId` / `coldMemoryDir` / `enabledSkills` 等。
-
-**下一卡 = P2-06c**（专家库 UI 完整化：工具面 / MCP / skills / 命名空间选择器 + D9 命名空间 UI 接线）。
+**Next card = P2-06b** (switch truth source + `subagent_create/update/delete` + `ALWAYS_ASK` + `agent_runs` audit `kind=agent_def_write`).
 
 ---
 
-## P2-06c 完成记录（2026-10-02，PR #26 / squash `7b723fca`，**CI 首轮双 run 全绿**）
+## P2-06b completed record (2026-10-02, PR #25 / squash `81b8ad8c`, **CI first round double run all green**)
 
-**口径（用户 ask_user 全 A）**：① 工具面 = **组级开关**（56 个 `LocalToolOption` 组，复用助手页 title 文案）+ 逐工具禁用名单（候选名取自该专家自己的工具组；继承父时以全量目录为候选池）；② 命名空间 = **开关 + 可编辑文本框**，开启时以 `slugify(name)` 自动建议，实时预览 `agents/<slug>/memory`，非法/重名红字且禁止保存；③ **D9 只在专家库露出**（卡片徽章 + 编辑页预览），助手记忆页不动。
+**Caliber (user ask_user all A)**: ① roster = **Expand the existing `subagent_list` and add `kind`** (`runs`default/`experts`/`all`), **No new tools**; ② Experts' "own side" = `localTools`/`disabledLocalTools`/`mcpServers` **+ `skills` + D9 `slug`** (namespace takes effect in 06b); ③ Headless writing tools are always refused.
 
-**改动面**：6 文件 / **+1219 −46**。2 个新文件 + 1 个全量替换 + 3 个 `strings.xml` 外科插入（en/zh/zh-rTW 各 +23 条）。
+**Changes**: 23 files / **+1547 −630**; 8 full replacement files + `patch.py` 27 surgical patches + 2 en bloc resections + 1 delete. `p206b/{patch,harness}.py|commit.txt|pr_body.md|mkpr.py`.
 
-### A. 纯逻辑（新文件 `data/agentdef/AgentDefinitionDraft.kt`，349 行）
-- **三态显式化**（本卡存在的理由）：四个面字段与命名空间在库里是 `null = 继承父助手`，而开关/输入框表达不了「未设置」。`ownsLocalTools` 等 + `ownX()` / `inheritX()` 是唯二转换，**自有空集绝不塌回 null**（`null` 沿用父 vs `empty` 什么都不给，是两件事）。
-- `toggleLocalTool` 按 `LocalToolGroups.all` 顺序落盘（**与点按顺序无关**——`encodeDefinition` 让定义 JSON 对用户可见，不应随点按漂移）；另外三个 `Set<String>` 面用 `toSortedSet()`。
-- 命名空间：`suggestedNamespace()` / `namespaceSlug()` / `namespacePreview()` / `namespaceProblem(others)`（`EMPTY` / `DUPLICATE`）/ `nameClash` / `canSave` / `withNamespace(seed)` / `clearNamespace()`。**原始输入与归一化 slug 分开存**：输入框回声用户所打（含尚不合法的文本），库里存 slug。
-- `toDefinition()`（trim + slug 归一化；**不带** `createdAtMs`/`updatedAtMs`——那是 repository 的事，重复携带只会多一个错的来源）。
-- `SurfaceSummary` + `AgentDefinition.surfaceSummary()`：卡片「有没有自有面 / 自有几组」的唯一口径（**自有空面也算自有面**）。
-- 全纯：无 Room、无 Android、无 `R`、无 `Assistant`。
+### A. Truth source switching
+- `SubAgentEngine` injects `AgentDefinitionRepository`, `executeRun` uses `resolveByName` (**refresh first and then parse**, no competition with writing); `SubAgentProfileResolver` **delete**.
+- **`SubAgentModelResolver` + `resolveSubAgentModel` is extracted from engine into a separate file** (105 lines, not a word of logic has been changed). ★Motivation = Let **pure JVM harness be able to compile parsers and priority functions** without dragging `ChatService` / Koin / `android.util.Log` / the entire engine class. The parameter of `resolveSubAgentModel` is changed from `SubAgentProfile?` to `AgentDefinition?`, whose `modelId` is a canonical Uuid **String** ⇒ Here `Uuid.parse` (parsing fails → degenerates into "inheritance" instead of letting dispatch fail).
+- `SubAgentSurface.resolveChildAssistant/hasOwnSurface` changes to `AgentDefinition?`, and the **overlay is given to `toAssistant`** of 06a (it is impossible to drift with the dispatch of the same definition); `hasOwnSurface` is incorporated into `skills` and the **available** slug (`normalizeSlug != null`).
+- `SubAgentTools`: dispatch tool list enabled expert; `subagent_list` added `kind`. ★**`kind` OFFER only if "at least one expert exists"** ⇒ The schema sent by installations without experts is the same byte-for-byte as pre-06b; the output of `kind=runs` is also byte-for-byte unchanged.
+- `PreferencesStore` has been deleted in 5 places (key/field/import/read/write), and `Settings.subAgents` has disappeared (`Settings` is defined in this file). `DoctorChecks` adds **nullable** `agentDefinitionRepository` (old test path can be compiled), `subAgentProfileStatus(List<AgentDefinition>, providers)`. `SettingSubAgentsPage` mechanical source change (`definitions` StateFlow + suspend written; String↔Uuid converted at ModelSelector). `AppModule` adds `get()` in three places.
 
-### B. 目录（`LocalToolGroups`，同文件）
-- 56 个工具组，顺序＝助手本地工具页的阅读序；`order()` 去重 + 按目录序排（未知项排最后，手改数据不让编辑器崩）。
-- **新护栏测试**：反射枚举 `LocalToolOption` 的嵌套类（`declaredClasses` + `isAssignableFrom`）与手写目录比对 ⇒ **新增工具组若忘记登记，测试直接红**，而不是在专家编辑器里悄悄少一行。
+### B. Expert writing tools (new file `subagent/AgentDefinitionTools.kt`, line 568)
+- `subagent_create/update/delete`: `needsApproval = { true }` + enter `ALWAYS_ASK` (experts can be dispatched as soon as they are dropped into the database. Deletion will change the resolution of all subsequent `agent` names ⇒ and must be reviewed by humans).
+- **Every time you write an `agent_runs` (`AgentRunKind.AgentDefWrite`)**, success/failure will be markedTerminal; **Only metadata will be saved** (op/id/change field name), and the prompt text will never be saved in the ledger.
+- Duplicate names (case insensitive) are directly rejected in create/update; `update`/`delete` supports id ** or ** name; `update` uses `repository.update` (row does not exist → `unknown_expert`, stale id cannot revive deleted rows).
+- `encodeDefinition`: ★**Omission is semantic** - the fields left in the "inherited parent" ** are omitted instead of sending null**, otherwise the model will change "inherited" to "cleared" when the object is read back and written. Set members are sorted (byte-by-byte stable for the same expert).
 
-### C. UI（`SettingSubAgentsPage.kt` 全量替换，831 行）
-- `useEditState<AgentDefinitionDraft>`；保存走 `draft.toDefinition()` → repository `create`/`update`（分支判据同前）；列表现读 `AgentDefinitionDraft.of(definition)`。
-- `SurfaceGroup` = 表头「继承父助手 ⇄ 自定义」+ **仅在自定义时**渲染选择器 —— 这正是三态可见的地方（空选择器与「未配置」本来会长得一样）。`PickerRow` 是紧凑行（标签 + 开关）。
-- 四节 + 命名空间节：本地工具组（56 行）/ 逐工具禁用 / MCP 服务器（按 `commonOptions.enable` 过滤）/ 技能（`SkillManager.listSkills()` 一次性载入，IO 上跑）/ 命名空间（开关 + 文本框 + 预览 + 红字 + 建议播种）。
-- 工具组标签走**穷尽 `when`（无 `else`）**映射到助手页既有 `assistant_page_local_tools_*_title`：新增工具组会**在此处编译失败**而不是渲染空行；文案与助手页同源，两屏对同一组叫法一致。
-- 逐工具禁用的候选名来自 `LocalTools.getTools(...)`（**活工厂** ⇒ 不可能与实际下发给模型的面对不上），`runCatching` 兜底为「无可列出的工具」。
-- 卡片加自有面摘要行（`Tools n · MCP n · Skills n · agents/<slug>`），用 `listOfNotNull` 组装（避免在 inline builder 里调 composable）。
+### C. Strategic aspect
+- `AgentRunKind.AgentDefWrite("agent_def_write")`.
+- `HeadlessToolApprovalPolicy` Group 4 `EXPERT_WRITE_TOOL_NAMES` + `REFUSED_TOOL_NAMES` four-group union + `refusalDetail` branch (word independent); writing tool **entry self-defense** (`callerContext.isHeadless` → the same structured envelope), direct callers who bypass the gate are also rejected.
 
-### 验证硬证据
-- **CI 双 run 首轮全绿**：push `37018254760` + PR `37018297063`；合并后 master push `37020031989`。
-- artifact `unit-test-report` 实核：全仓 **2088 tests / 0 failures / 0 skipped**（2060 → **+28**，正是新测试数）；逐类确认 `AgentDefinitionDraftTest` **28/0/0**。
-- **本地 harness `p206c/harness.py`**：真 `kotlinc` + JUnit4 ⇒ **`OK (28 tests)`**。★ `LocalToolOption` stub **由真 `LocalTools.kt` 解析生成**（56 组，解析数不足 40 即报错退出）——因此穷尽性/序列化断言打的是**本 build 的真实工具集**，不是手抄副本。不编 `SettingSubAgentsPage.kt`（Compose），交 CI。
-- 静态自查：新页引用的 **99 个 `R.string` 名全部存在**；triple `strings.xml` 键名无重复（2591 / 2284 / 2210）。
+### D. Test
+- `SubAgentSurfaceTest` rewritten to `AgentDefinition` version; new `SubAgentModelPrecedenceTest`(6); new `AgentDefinitionToolsTest`(11, `encodeDefinition` omitted/sorted/empty array/same vocabulary as `Assistant.localTools` + `findNameClash`); `SubAgentToolSurfaceTest` Explicitly list 3 new writing tool names; `HeadlessToolApprovalPolicyTest` three groups → four groups; `DoctorChecksRefreshTest` / `PreferencesStoreTest` followed by retirement; `SubAgentProfileResolverTest` **Deleted**.
+- ★**The `execute` lambda of the writing tool does not do single testing** (requires `SettingsStore` + Room, this module does not have Robolectric) - the same example as the MCP control tool (see `McpDispatchVisibilityTest` KDoc); only the extracted pure functions are tested.
 
-### 新坑 / 手法
-- ★★**插入型补丁的幂等**：`patch.py` 跑第二遍时，锚点（`..._confirm` 行）**仍然唯一**，于是整个 23 行块被**再次插入** ⇒ 重复资源，AAPT 必挂。教训：**锚点唯一 ≠ 未打过**；插入型补丁必须额外断言「待插入内容尚不存在」并在命中时整批拒绝。已回滚重打（`git checkout -- strings.xml` 后再跑一次），并把护栏写进 `patch.py`。
-  - 顺带记住：GitHub 的 `unit-test-report` artifact 是 **HTML**（`build/reports/tests/`），不是 XML —— 统计要从 `testDebugUnitTest/index.html` 的 summary 行/逐类行里抠。
-- 组级工具文案不必新写：助手页的 `assistant_page_local_tools_*_title` 已覆盖全部 56 组，`when` 穷尽即可（`Shizuku` 不在正则抓取的 55 条里，要单独补——它的 title 行与 `LocalToolOption.Shizuku` 相隔 >700 字符，抓取窗口要放宽）。
+### Verify hard evidence
+- **Local harness `p206b/harness.py`**: true `kotlinc` + JUnit4, **11 stubs** (signed copies of true source) + **20 true source files** + 3 true tests ⇒ **`OK (45 tests)`** (= 28 + 6 + 11). `AgentDefinitionDatabase.kt` / `SubAgentEngine.kt` is not in the harness (requires `androidx.room.Room` / ChatService/Koin/Log), please submit it to CI.
+- **CI double run first round all green**: push `37006679989` + PR `37006691568`; after merge, master push `37008006217`. artifact `unit-test-report` verified **2060 tests / 0 failures / 0 skipped** (2055 → **+5**); confirmed class by class that `SubAgentProfileResolverTest` is no longer in the report.
+- **Real defect caught by harness**: `AgentDefinitionToolsTest` "an expert keeps its own name through an update" Article 2 `assertNull` and Article 3 `assertEquals` are contradictory (`findNameClash` is semantically correct and is a test typo) ⇒ Rewritten into 4 self-consistent assertions. **Save a round of 13 minute CI. **
 
-**下一卡 = P2-05**（工具调色板：接上 `ToolCatalogSource.LOCAL`，供「配专家」时搜索/浏览工具；服务于 P2-06 的 UI，不改默认对话路径的目录行为）。
+### New pit/technique
+- ★**`grep`/`cut` embedded in the pipeline `vps.sh` (= ssh) will swallow stdin**: `find | while read` The first ssh in the loop eats the remaining input and only uploads 1 file ⇒ Add ` < /dev/null`.
+- The `execute` of Kotlin `Tool(...)` must be the **last argument** (trailing lambda syntax, which `tool(name)` in tests relies on).
+- The `Assistant` field of the stub in the test file should be given according to the union actually used in the test: `enableSubAgentToolSurface` / `workspaceId` / `coldMemoryDir` / `enabledSkills`, etc.
+
+**Next Card = P2-06c** (Expert Library UI Completed: Toolface/MCP/Skills/Namespace Selector + D9 Namespace UI Wiring).
 
 ---
 
-## P2-05 完成记录（2026-10-02，PR #27 / squash `c4d69b74`，**CI 首轮双 run 全绿**）
+## P2-06c completed record (2026-10-02, PR #26 / squash `7b723fca`, **CI first round double run all green**)
 
-**口径（用户 ask_user 全 A）**：① **完全不动 `ChatService`** —— LOCAL 源只接在「调色板」这一侧，chat 的 DIRECT / PROGRESSIVE_CATALOG / rerun 三条装配路径逐字节不变；② 调色板 = 搜索框 + 结果行「工具名 · 所属组 · 摘要 · LOCAL 徽章」，行内开关 = 该工具的**逐工具禁用**（复用 P2-06c 的 `toggleDisabledTool`），组未开启时行内说明 + 「开启该组」快捷动作；③ 只做**专家编辑页**（`SettingSubAgentsPage`）。
+**Caliber (user ask_user all A)**: ① Tool surface = **Group-level switch** (56 `LocalToolOption` groups, reuse assistant page title copy) + tool-by-tool disabled list (the candidate name is taken from the expert's own tool group; when inheriting the parent, the full directory is used as the candidate pool); ② Namespace = **switch + editable text box**, when opened with `slugify(name)` Automatic suggestions, real-time preview of `agents/<slug>/memory`, illegal/duplicate names in red and prohibited from saving; ③ **D9 is only exposed in the expert library** (card badge + edit page preview), the assistant memory page does not move.
 
-**侦察结论（本卡的依据）**：`ToolCatalogSource.LOCAL` **全仓零生产者**（只有 `ChatService` 造 MCP 半边目录）；本地目录 = 56 组 / **~182 个工具槽**（SSH 8 / Telegram 14 / Files 14 / ScreenAutomation 11 / Keyboard 8 / Termux 8…），而专家编辑页此前只有**一坨 ~150 个工具名的平铺列表**（无搜索、无所属组、无摘要）。卡里写的「`ChatService.kt:1924` 旁路」是一期行号，今天那一段就是 MCP 目录块 ⇒ 按口径 A 不动它。
+**Changes**: 6 files / **+1219 −46**. 2 new files + 1 full replacement + 3 `strings.xml` surgical insertions (en/zh/zh-rTW +23 entries each).
 
-**改动面**：7 文件 / **+561 −5**（2 个新文件 = `LocalToolPalette.kt` 152 行 + `LocalToolPaletteTest.kt` 213 行；`ToolCatalog.kt` 1 处；`SettingSubAgentsPage.kt` 4 处 +164；3 个 `strings.xml` 各 +8 条）。
+### A. Pure logic (new file `data/agentdef/AgentDefinitionDraft.kt`, line 349)
+- **Three-state explicit** (the reason for the existence of this card): The four fields and namespaces in the library are `null = inherit from parent helper`, and the switch/input box cannot express "not set". `ownsLocalTools` etc + `ownX()` / `inheritX()` are the only two conversions, **The own empty set will never collapse to null** (`null` inherits the parent vs `empty` gives nothing, which are two different things).
+- `toggleLocalTool` is placed in the order of `LocalToolGroups.all` (**regardless of the click order** - `encodeDefinition` makes the definition JSON visible to the user and should not drift with clicks); the other three `Set<String>` uses `toSortedSet()`.
+- Namespaces: `suggestedNamespace()` / `namespaceSlug()` / `namespacePreview()` / `namespaceProblem(others)` (`EMPTY` / `DUPLICATE`) / `nameClash` / `canSave` / `withNamespace(seed)` / `clearNamespace()`. **The original input and the normalized slug are stored separately**: The input box echoes what the user typed (including text that is not yet legal), and the slug is stored in the library.
+- `toDefinition()` (trim + slug normalization; **without** `createdAtMs`/`updatedAtMs` - that is a matter of the repository, repeated carrying will only create one more source of errors).
+- `SurfaceSummary` + `AgentDefinition.surfaceSummary()`: The only caliber of the card "does it have its own surface/how many groups does it have" (**its own empty surface is also considered its own surface**).
+- Pure: no Room, no Android, no `R`, no `Assistant`.
 
-### A. 纯逻辑（新文件 `data/ai/tools/LocalToolPalette.kt`，152 行）
-- **输入**：`List<LocalToolInventory>`（每组一份 `LocalToolOption → List<Tool>`，UI 用活工厂逐组取）。**分组是调用方的事**（只有调用方能构造工厂），**排序不是**。
-- **排序不重写**：`search()` / `matchAll()` 直接委托 `ToolCatalog` 里 `tool_search` 用的那个打分器 ⇒ 调色板命中与「给模型的命中」在**排序、并列打破、来源**上不可能各说各话。
-- **`ToolCatalogSource.LOCAL` 的唯一写入点**（本卡即为此而来）；`LocalToolPaletteHit.source` 从**目录条目**读出，UI 打的就是它（`LOCAL`），不是界面自造的标签。
-- 边界：同名工具归**首个**出现的组（行要指向一个具体组，顺序＝组列表阅读序）；空名丢弃（模型也寻址不了）；组列表去重按首现排。
-- 摘要 = 描述**首个非空行 + 空白折叠**（工具描述是给模型看的 `trimIndent()` 块）；**不截断** —— 180 字符的帽子属于面向模型的 `ToolSearchOutcome`，UI 靠 ellipsize。
-- 全纯：无 Android、无 `Context`、无 `R`、无协程。
+### B. Directory (`LocalToolGroups`, same as file)
+- 56 tool groups, order = reading order of the assistant's local tool page; `order()` deduplication + sorting by directory (unknown items are ranked last, manual data modification will not cause the editor to crash).
+- **New guardrail test**: Comparison between the nested class (`declaredClasses` + `isAssignableFrom`) of the reflective enumeration `LocalToolOption` and the handwritten directory ⇒ **If you forget to register a new tool group, the test will be red** instead of quietly missing a line in the expert editor.
 
-### B. 目录（`ToolCatalog.kt`，1 处 13 行）
-- `matchAll`：`private` → `internal`，**函数体一字未改**。8 条上限是给模型的**响应预算**，不是给人滚列表的边界；调色板用它排序、自己给上限（`TOOL_PALETTE_MAX_HITS = 30`）。`search` 的 8 条上限 / 打分 / 并列打破全部原样。
+### C. UI (`SettingSubAgentsPage.kt` full replacement, line 831)
+- `useEditState<AgentDefinitionDraft>`; save and go `draft.toDefinition()` → repository `create`/`update` (branch criteria are the same as before); the list is now read as `AgentDefinitionDraft.of(definition)`.
+- `SurfaceGroup` = header "Inherit from parent helper ⇄ Custom" + **Only render the selector when customizing** - this is where the three states are visible (empty selectors and "unconfigured" would have looked the same). `PickerRow` is a compact row (label + switch).
+- Four sections + namespace section: local tool group (56 lines) / tool-by-tool disabling / MCP server (filtered by `commonOptions.enable`) / skills (`SkillManager.listSkills()` one-time load, run on IO) / namespace (switch + text box + preview + red text + recommended seeding).
+- The tool group label goes **exhaustively `when` (without `else`)** and is mapped to the existing `assistant_page_local_tools_*_title` of the assistant page: the new tool group will **compile here** instead of rendering a blank line; the copywriting and the assistant page have the same source, and the two screens have the same name for the same group.
+- Candidates for tool-by-tool disabling come from `LocalTools.getTools(...)` (**live factory** ⇒ impossible to match what is actually delivered to the model), `runCatching` says "no tools listed".
+- The card adds its own summary line (`Tools n · MCP n · Skills n · agents/<slug>`), assembled using `listOfNotNull` (to avoid calling composable in the inline builder).
 
-### C. UI（`SettingSubAgentsPage.kt`）
-- 面区标题下新增**调色板段**：标题 + 说明 + 搜索框；**空查询**时显示目录规模（`%1$d 组 · %2$d 个工具`），有查询时列命中行（上限 30）。
-- 行 = `name` + `LOCAL` 徽章（`Tag(INFO)`，文案取自 `hit.source.name`）+ 第二行 `组标题 · 摘要`（2 行 ellipsize）；行内开关 = **同一个**逐工具禁用（调色板是到达既有状态的第二条路，不是第三种状态）。
-- 组未开启：灰字提示 + 「开启该组」（`ownLocalTools().toggleLocalTool(group, true)` —— 用户要的就是这一组，不猜起始集合）。
-- 目录由活工厂**逐组**取（56 次调用，纯对象构造，每开一次 sheet 一次），`runCatching` 失败整段隐藏（不让 sheet 陪葬）；继承态与下方禁用候选池同一约定（`localToolGroups ?: all` ⇒ 视为全开）。
-- 新私有 `ToolPaletteRow`（`PickerRow` 是「开关 + 两行字」，既放不下徽章也放不下组开关提示）；既有 `localToolFactory` 声明**上提**，避免同作用域重复声明。
+### Verify hard evidence
+- **CI double run first round all green**: push `37018254760` + PR `37018297063`; after merge, master push `37020031989`.
+- Artifact `unit-test-report` verification: full warehouse **2088 tests / 0 failures / 0 skipped** (2060 → **+28**, exactly the number of new tests); confirm `AgentDefinitionDraftTest` **28/0/0** category by category.
+- **Local harness `p206c/harness.py`**: true `kotlinc` + JUnit4 ⇒ **`OK (28 tests)`**. ★ `LocalToolOption` stub **generated by parsing the real `LocalTools.kt` (56 groups, if the number of parses is less than 40, it will exit with an error) - therefore the exhaustiveness/serialization assertion is the **real toolset of this build**, not a hand-written copy. Do not compile `SettingSubAgentsPage.kt` (Compose), submit it to CI.
+- Static self-check: **99 `R.string` names referenced by the new page all exist**; there are no duplicate key names in triple `strings.xml` (2591 / 2284 / 2210).
 
-### 验证硬证据
-- **CI 双 run 首轮全绿**：push `37023857675` + PR `37023872694`；合并后 master push `37026065794` **success**。
-- artifact `unit-test-report` 实核：全仓 **2103 tests / 0 failures / 0 skipped**（2088 → **+15**，正是新测试数）；逐类确认 `LocalToolPaletteTest` **15/0/0**。
-- **本地 harness `p205/harness.py`**：真 `kotlinc` + JUnit4 ⇒ **`OK (40 tests)`** = 既有 `ToolCatalogTest` 25（回归）+ 新 15。★ `LocalToolOption` stub 仍**由真 `LocalTools.kt` 解析生成**（56 组）；本卡另加三个最小 stub（`Tool` / `InputSchema` / `UIMessagePart`），已在文件头逐条注明为何是 stub（真 `Tool.kt` 的 `systemPrompt` 会把 `provider.Model` + `ui.UIMessage` 拖进来）。不编 `SettingSubAgentsPage.kt`（Compose），交 CI。
-- 静态自查：triple `strings.xml` 键数 **2599 / 2292 / 2218**（P2-06c 为 2591 / 2284 / 2210，各 +8 ✓）、三文件**键名零重复**、8 个 palette 键三语**集合一致**、编辑页 **107 个 `R.string` 引用全部可解析**。
-- `git diff` 实核：**`ChatService.kt` 不在改动清单里**（红线）。
+### New pit/technique
+- ★★**Impotence** of insertion-type patches: When `patch.py` is run for the second time, the anchor point (`..._confirm` line) is still unique**, so the entire 23-line block is **inserted again** ⇒ Duplicate resources, AAPT will fail. Lesson: **Anchor point is unique ≠ Not hit**; insertion patches must additionally assert that "the content to be inserted does not yet exist" and reject it in batches when it hits. The process has been rolled back and re-run (`git checkout -- strings.xml` and then run again), and the guardrails have been written into `patch.py`.
+  - By the way, remember: GitHub's `unit-test-report` artifact is **HTML** (`build/reports/tests/`), not XML - the statistics must be extracted from the summary line/category line of `testDebugUnitTest/index.html`.
+- There is no need to write new group-level tool copy: `assistant_page_local_tools_*_title` of the assistant page has covered all 56 groups, and `when` can be exhausted (`Shizuku` is not among the 55 items captured by the regular code, and must be filled in separately - its title line is >700 characters away from `LocalToolOption.Shizuku`, and the capture window must be relaxed).
 
-### 新坑 / 手法
-- ★ **`artifact.py` 的下载目标要按 artifact 取名**：第一版把所有 artifact 都写到同一个 `/tmp/p205/art.zip`，循环最后一轮是 337 MB 的 `apk-debug` ⇒ 统计脚本打开的是 APK，**静默输出空**（不是失败，是「查错了文件」）。教训：抓 artifact 统计时先 `--name` 过滤，别复用同一个落盘路径。
-- ★ **`vps.sh` + heredoc 仍会吃掉 stdin**：`sh vps.sh "python3 - <<'EOF' …"` 里的 `\` 转义会被外层再吃一层（本次报 `unexpected character after line continuation character`）。所有多行 python 一律**先落盘再 base64 上传执行**（`selfcheck.py` / `count.py` 即此）。
-- 调色板要「搜索整个本地目录」就绕不开 `ToolCatalog.search` 的 8 条上限；解法是**把 `matchAll` 从 `private` 提到 `internal`**（一行 + 注释），而不是在 UI 里再写一遍打分——**排序只有一个家**这条纪律比「少动一个文件」值钱。
+**Next card = P2-05** (Tool palette: connected to `ToolCatalogSource.LOCAL`, for searching/browsing tools when "Associating Experts"; serving the UI of P2-06, and does not change the directory behavior of the default dialog path).
 
-## P2-07 完成记录（2026-10-02，PR #28 / squash `e2aacb1e`，**CI 双 run 全绿**）
+---
 
-**口径（用户 ask_user 全 A）**：① 助手级新增 `Assistant.orchestrationTokenBudget: Long? = null`（默认不限），并发沿用已有 `maxConcurrentSubAgents`（默认 3 / 上限 8，本卡补 UI），**不**另加子数字段；② 专家 `AgentDefinition.tokenBudget` **覆盖**父助手预算，null = 继承父；③ UI 落点 = 助手「基本设置」页；④ 专家编辑页补 `tokenBudget` 输入框。
+## P2-05 completed record (2026-10-02, PR #27 / squash `c4d69b74`, **CI first round double run all green**)
 
-**改动面**：8 文件 / **+339 −1**（2 新文件 = `OrchestrationBudget.kt` + `OrchestrationBudgetTest.kt`；`Assistant.kt` +9；`AssistantBasicPage.kt` +122；`SettingSubAgentsPage.kt` +23；3 个 `strings.xml` 各 +10）。
+**Caliber (user ask_user all A)**: ① **Not moving at all `ChatService`** - LOCAL source is only connected to the "palette" side, chat's DIRECT / PROGRESSIVE_CATALOG / rerun three assembly paths remain unchanged byte by byte; ② Palette = search box + result line "Tool name · Belonging group · Summary · LOCAL badge", inline switch = This tool's **per-tool disabling** (reuses `toggleDisabledTool` of P2-06c), inline description + "Open this group" shortcut action when the group is not opened; ③ only **expert editing page** (`SettingSubAgentsPage`).
 
-### A. 数据（`Assistant.kt`）
-- 末尾 `orchestrationTokenBudget: Long? = null`，标 `@EncodeDefault(NEVER)` ⇒ 未触碰该设置的助手在库中**逐字节不变**，默认即 P2-07 之前的行为。
+**Reconnaissance conclusion (basis for this card)**: `ToolCatalogSource.LOCAL` **Full warehouse and zero producers** (only `ChatService` creates MCP half directory); local directory = 56 groups / **~182 tool slots** (SSH 8 / Telegram 14 / Files 14 / ScreenAutomation 11 / Keyboard 8 / Termux 8...), while the expert editing page previously only had a tiled list of ~150 tool names (no search, no group, and no summary). The "`ChatService.kt:1924` bypass" written in the card is the line number of the first issue, and today's section is the MCP directory block ⇒ Press caliber A to leave it untouched.
 
-### B. 纯逻辑（新文件 `data/usage/OrchestrationBudget.kt`）
-- `effectiveBudget(assistant, expert)`：专家有值用专家，否则用助手；皆 null = 不限（D8）。
-- `exceeded(used, budget)`：`used >= budget`（**达顶即拒派**，P2-13 用）；null 预算永不超。
-- `remaining(used, budget)`：剩余量钳 0；**null ≠ 0**（「不限」与「用完」不能同形）。
-- 全纯：无 Room / 协程 / Android。**读取仍归** `UsageLedger.tokensForOrchestration` + `UsageRecordDao.tokensForParentRun`（P2-11 已存在，本卡未改）。
+**Changes**: 7 files / **+561 −5** (2 new files = `LocalToolPalette.kt` 152 lines + `LocalToolPaletteTest.kt` 213 lines; `ToolCatalog.kt` 1 place; `SettingSubAgentsPage.kt` 4 places +164; 3 `strings.xml` each +8 items).
+
+### A. Pure logic (new file `data/ai/tools/LocalToolPalette.kt`, line 152)
+- **Input**: `List<LocalToolInventory>` (one copy for each group `LocalToolOption → List<Tool>`, the UI uses the live factory to fetch it group by group). **Grouping is the caller's business** (only the caller can construct the factory), **sorting is not**.
+- **Sort without overriding**: `search()` / `matchAll()` directly delegates the scorer used by `tool_search` in `ToolCatalog` ⇒ It is impossible for palette hits and "hits to model" to have different opinions on **sorting, parallel breaking, and source**.
+- **The only writing point of `ToolCatalogSource.LOCAL`** (this is where this card comes from); `LocalToolPaletteHit.source` is read from the **catalog entry**, and the UI displays it (`LOCAL`), not a label created by the interface.
+- Boundary: Tools with the same name are assigned to the group that appears first (the row must point to a specific group, and the order = the reading order of the group list); empty names are discarded (the model cannot be addressed); the group list is sorted by the first occurrence.
+- summary = description **first non-blank line + whitespace fold** (the tool description is a `trimIndent()` block for the model to see); **not truncated** - the 180 character hat belongs to the model-oriented `ToolSearchOutcome`, UI relies on ellipsize.
+- Completely pure: no Android, no `Context`, no `R`, no coroutines.
+
+### B. Catalog (`ToolCatalog.kt`, 1 position, 13 lines)
+- `matchAll`: `private` → `internal`, **The function body has not been changed**. The upper limit of 8 is the **response budget** for the model, not the boundary of the rolling list; use it to sort the palette and set the upper limit yourself (`TOOL_PALETTE_MAX_HITS = 30`). `search`'s 8 caps/scores/tie breaks all as is.
+
+### C. UI(`SettingSubAgentsPage.kt`)
+- Added **Palette segment** under the area title: title + description + search box; when **empty query** displays the directory size (`%1$d group · %2$d tools`), when there is a query, the column hits the row (upper limit 30).
+- Row = `name` + `LOCAL` badge (`Tag(INFO)`, copy taken from `hit.source.name`) + second line `Group title · Summary` (2 lines ellipsize); inline switch = **same** disabled per tool (palette is the second way to reach the existing state, not the third state).
+- The group is not opened: gray text prompt + "Open the group" (`ownLocalTools().toggleLocalTool(group, true)` - this is the group the user wants, do not guess the starting set).
+- The directory is fetched by the live factory **group by group** (56 calls, pure object construction, once for each sheet opened). If `runCatching` fails, the entire section will be hidden (the sheet will not be buried with it); the inheritance state has the same agreement as the disabled candidate pool below (`localToolGroups?: all` ⇒ is considered to be fully open).
+- New private `ToolPaletteRow` (`PickerRow` is "switch + two lines of text", which cannot accommodate either the badge or the group switch prompt); the existing `localToolFactory` declaration is **raised** to avoid repeated declarations in the same scope.
+
+### Verify hard evidence
+- **CI double run first round all green**: push `37023857675` + PR `37023872694`; after merge, master push `37026065794` **success**.
+- Artifact `unit-test-report` verification: full warehouse **2103 tests / 0 failures / 0 skipped** (2088 → **+15**, exactly the number of new tests); confirm `LocalToolPaletteTest` **15/0/0** category by category.
+- **Local harness `p205/harness.py`**: true `kotlinc` + JUnit4 ⇒ **`OK (40 tests)`** = existing `ToolCatalogTest` 25 (regression) + new 15. ★ `LocalToolOption` stub is still **generated by parsing the real `LocalTools.kt`** (56 groups); this card adds three minimum stubs (`Tool` / `InputSchema` / `UIMessagePart`), and the reasons why they are stubs have been noted in the file header one by one (the `systemPrompt` of the real `Tool.kt` will `provider.Model` + `ui.UIMessage` dragged in). Do not compile `SettingSubAgentsPage.kt` (Compose), submit it to CI.
+- Static self-check: triple `strings.xml` key number **2599 / 2292 / 2218** (P2-06c is 2591 / 2284 / 2210, each +8 ✓), three files ** zero duplication of key names **, 8 palette keys in three languages ​​** consistent set **, edit page **107 `R.string` references can all be parsed**.
+- `git diff` verification: **`ChatService.kt` is not in the change list** (red line).
+
+### New pit/technique
+- ★ **The download target of `artifact.py` should be named according to artifact**: The first version writes all artifacts to the same `/tmp/p205/art.zip`, and the last round of the cycle is 337 MB `apk-debug` ⇒ The statistics script opens the APK, and **silently outputs empty** (not a failure, but "the wrong file was checked"). Lesson: When capturing artifact statistics, filter with `--name` first, and do not reuse the same download path.
+- ★ **`vps.sh` + heredoc will still eat stdin**: `sh vps.sh "python3 - <<'EOF' ..."` The `\` escape will be eaten by the outer layer (this time it will report `unexpected character after line continuation character`). All multi-line python files must be downloaded first and then base64 uploaded and executed (`selfcheck.py` / `count.py` is this).
+- If the palette wants to "search the entire local directory", it cannot get around the 8-item upper limit of `ToolCatalog.search`; the solution is to move `matchAll` from `private` to `internal`** (one line + comment) instead of writing the score again in the UI - **There is only one sorting home** This discipline is more valuable than "moving one less file".
+
+## P2-07 completed record (2026-10-02, PR #28 / squash `e2aacb1e`, **CI double run all green**)
+
+**Caliber (user ask_user all A)**: ① Add `Assistant.orchestrationTokenBudget: Long? = null` (default is not limited) to the assistant level, and inherit the existing `maxConcurrentSubAgents` (default 3 / upper limit 8, this card supplements the UI), **not** add a subnumber field; ② expert `AgentDefinition.tokenBudget` **Override** the budget of the parent assistant, null = inherit from the parent; ③ UI placement point = Assistant "Basic Settings" page; ④ Expert editing page adds `tokenBudget` input box.
+
+**Changes**: 8 files / **+339 −1** (2 new files = `OrchestrationBudget.kt` + `OrchestrationBudgetTest.kt`; `Assistant.kt` +9; `AssistantBasicPage.kt` +122; `SettingSubAgentsPage.kt` +23; 3 `strings.xml` each +10).
+
+### A. Data (`Assistant.kt`)
+- At the end `orchestrationTokenBudget: Long? = null`, marked `@EncodeDefault(NEVER)` ⇒ Assistants that do not touch this setting are **unchanged byte by byte** in the library, and the default is the behavior before P2-07.
+
+### B. Pure logic (new file `data/usage/OrchestrationBudget.kt`)
+- `effectiveBudget(assistant, expert)`: If the expert is valuable, use the expert, otherwise use the assistant; both null = no limit (D8).
+- `exceeded(used, budget)`: `used >= budget` (**rejected when reached, used by P2-13); null The budget will never be exceeded.
+- `remaining(used, budget)`: remaining amount clamp 0; **null ≠ 0** ("unlimited" and "used" cannot be the same shape).
+- Pure: No Room/Coroutine/Android. **Reading still returns** `UsageLedger.tokensForOrchestration` + `UsageRecordDao.tokensForParentRun` (P2-11 already exists, this card has not been changed).
 
 ### C. UI
-- `AssistantBasicPage` 新卡：`每编排 token 上限`（留空 = 不限）+ `并发子 agent 数`（失焦提交、钳 1..8）。★并发字段是 Phase 11 起就持久化、但**从未露出**的旋钮，本卡补上。
-- `SettingSubAgentsPage`：`tokenBudget` 输入框（空 = null = 继承父助手）。★该列 P2-06a 已预留、draft / 写工具 / 仓库已全链路，**只差控件**。
+- `AssistantBasicPage` New card: `Maximum number of tokens per orchestration` (leave blank = no limit) + `Number of concurrent sub-agents` (out-of-focus commit, clamp 1..8). ★The concurrency field is a knob that has been persistent since Phase 11 but has never been exposed. This card adds it.
+- `SettingSubAgentsPage`: `tokenBudget` input box (null = null = inherit from parent assistant). ★This column P2-06a has been reserved, draft / writing tools / warehouse have been fully linked, **only the control is missing**.
 
-### 验证硬证据
-- **CI 双 run 全绿**：push `37031657556` + PR `37031663179`；合并后 master push `37033442195` **success**。
-- artifact `unit-test-report` 实核：全仓 **2118 tests / 0 failures / 0 skipped**（2103 → **+15**，正是新测试数）；逐类确认 `OrchestrationBudgetTest` **15/0/0**。
-- **本地 harness `p207/harness.py`**：真 kotlinc + JUnit4 ⇒ **`OK (15 tests)`**。★本卡纯文件，**零 stub**（对比 P2-05 的 3 个）。
-- 静态自查：triple `strings.xml` 键数 **2609 / 2302 / 2228**（P2-05 为 2599 / 2292 / 2218，各 +10 ✓）、三文件键名零重复、10 个新键三语**集合一致**、两页 `R.string` 引用全解析（AssistantBasicPage 57 / SettingSubAgentsPage 109，0 missing）。
-- `git diff` 实核：**`ChatService.kt` / `GenerationLoop.kt` 不在改动清单**（红线）。
+### Verify hard evidence
+- **CI double run all green**: push `37031657556` + PR `37031663179`; after merging, master push `37033442195` **success**.
+- Artifact `unit-test-report` verification: full warehouse **2118 tests / 0 failures / 0 skipped** (2103 → **+15**, exactly the number of new tests); confirm `OrchestrationBudgetTest` **15/0/0** category by category.
+- **Local harness `p207/harness.py`**: true kotlinc + JUnit4 ⇒ **`OK (15 tests)`**. ★This card is pure file, **zero stub** (compared to 3 in P2-05).
+- Static self-check: triple `strings.xml` key number **2609 / 2302 / 2228** (P2-05 is 2599 / 2292 / 2218, each +10 ✓), three file key names have zero duplication, 10 new keys are trilingual **set consistent**, two pages of `R.string` reference full resolution (AssistantBasicPage 57/ SettingSubAgentsPage 109, 0 missing).
+- `git diff` verification: **`ChatService.kt` / `GenerationLoop.kt` is not in the change list** (red line).
 
-### 新坑 / 手法
-- ★★**同文件多编辑必须「累积」**：补丁器第一版 `pending[path] = body.replace(old, new, 1)` 每轮都基于**原始** body 重算 ⇒ 同文件后一个编辑**覆盖**前一个（BasicPage 的 `SubAgentDefaults` import、Sheet 的两个 Compose import 全丢），而锚点 / 守卫检查**全部通过**（每个编辑单独看都合法）。改为 `originals`（守卫用原始）+ `pending`（串行叠加）即修复。**教训：锚点唯一 ≠ 状态正确。**
-- ★**en strings 里撇号必须转义 `\'`**：`expert's` / `assistant's` 两处未转义 ⇒ `mergeDebugResources` 直接失败（AAPT2 报 "Invalid unicode escape sequence in string"，且报的行号是**错位**的 2153，非真实行）——白烧一轮 CI。同文件既有串都用 `\'`。**改 strings 前先扫 `'`。**
-- `assistant_page_orchestration_budget_limit` 用 `%1$s` + `budget.toString()`（不用 `%d` 配 Long，绕开 lint 的格式类型检查）。
+### New pit/technique
+- ★★**Multiple edits to the same file must be "accumulated"**: The first version of the patcher `pending[path] = body.replace(old, new, 1)` Each round is recalculated based on the **original** body ⇒ The next edit to the same file **overwrites** the previous one (BasicPage's `SubAgentDefaults` import and Sheet's two Compose imports are all lost), and the anchor point / Guard checks **all passed** (each editor looks legal individually). Changed to `originals` (original for guarding) + `pending` (serial superposition) to fix it. **Lesson: Anchor unique ≠ state correct. **
+- ★**en strings must escape apostrophes `\'`**: `expert's` / `assistant's` are not escaped in two places ⇒ `mergeDebugResources` fails directly (AAPT2 reports "Invalid unicode escape sequence in string", and the reported line number is **misplaced** 2153, not a real line) - a round of CI in vain. Use `\'` for both strings in the same file. **Scan `'' before changing strings. **
+- `assistant_page_orchestration_budget_limit` uses `%1$s` + `budget.toString()` (do not use `%d` with Long to bypass lint's format type check).
 
-**下一卡 = P2-08**（保活：编排期 FGS —— 有活跃子 run 时起前台服务、结束即撤；红线＝**无活跃 run 不起服务**，不能变常驻）。
+**Next card = P2-08** (Keep-alive: FGS during the scheduling period - the front-end service will start when there is an active sub-run, and it will be withdrawn when it ends; red line = **No active run, no service**, cannot become permanent).
 
-## P2-08 完成记录（2026-10-03，PR #29 / squash `6cb3559b`，**CI 三 run 全绿**）
+## P2-08 completed record (2026-10-03, PR #29 / squash `6cb3559b`, **CI three runs all green**)
 
-**口径（用户 ask_user 全 A）**：① 保活**只覆盖子 agent run**（`SubAgentEngine.executeRun` 全程持有），不动 cron / workflow / Telegram 路径；② 通知**不新增文案**，复用既有 live-update 通知（零 strings 面）。
+**Caliber (user ask_user is all A)**: ① Keep alive** only covers the sub-agent run** (`SubAgentEngine.executeRun` is held throughout the process), and does not change the cron / workflow / Telegram path; ② Notification ** does not add copy**, reuses the existing live-update notification (zero strings side).
 
-**改动面**：4 文件 / **+235 −4**（★ **无新文件** —— 上游已有 `ForegroundWorkTrackerTest.kt`，本卡**扩充**而非覆盖：2 既有用例原文保留 + 6 新用例）。
+**Changes**: 4 files / **+235 −4** (★ **No new files** - there is already `ForegroundWorkTrackerTest.kt` in the upstream, this card **extends** rather than covers: 2 existing use cases remain in the original text + 6 new use cases).
 
-### A. 缺口（侦察实证）
+### A. Gap (reconnaissance evidence)
 
-保活机制**早已存在**（`ForegroundWorkTracker` 引用计数 + `ChatGenerationForegroundService`），但**只有 ChatService 的生成任务持有**它（4 处 acquire，全是用户会话的生成）。子 run 跑在 `appScope` 上、全程不持有任何 FGS 引用 ⇒ `run_in_background=true` 的子 run 在父回合结束后，只在**自己调 LLM 的那几秒**被 ChatService 的生成副作用顺带保活；工具执行 / 等并发槽 / 通知父会话前最长 5 分钟的等待，这些**空档期无保活** —— 正是平台冻结或回收进程的窗口（`AgentRunBootRecovery` 只能事后记一笔 `process_lost`）。
+The keepalive mechanism ** already exists ** (`ForegroundWorkTracker` reference count + `ChatGenerationForegroundService`), but ** only the generation task of ChatService holds ** it (4 acquires, all generated by user sessions). The child run runs on `appScope` and does not hold any FGS reference in the whole process. ⇒ After the parent round ends, the child run with `run_in_background=true` is only kept alive by the generated side effects of ChatService during the seconds when it calls LLM by itself. It waits up to 5 minutes before the tool executes/waits for concurrency slots/notifies the parent session. There is no keep-alive during these **gaps**—— It is the window where the platform freezes or recycles the process (`AgentRunBootRecovery` can only record a `process_lost` afterwards).
 
-### B. 接线
+### B. Wiring
 
-- `SubAgentEngine.executeRun` 拆成「取 claim → `try { runSubAgentBody(...) } finally { release() }`」，**原 body 原文未动** ⇒ 成功 / 失败 / 取消 / 超时 / 三个 early return **全部**覆盖。
-- `ChatService.retainForegroundForActiveRun(): () -> Unit` = **同一个 tracker** 的一次 acquire。**不新增服务、不改 Manifest、不动 `ChatGenerationForegroundService`**。
-- `ForegroundWorkTracker`：私有计数 `activeCount` → `holders`，新增只读 `val activeCount`，补 KDoc。**计数语义未变**。
+- `SubAgentEngine.executeRun` is split into "take claim → `try { runSubAgentBody(...) } finally { release() }`", **The original body is not moved** ⇒ success/failure/cancellation/timeout/three early returns **all** are covered.
+- `ChatService.retainForegroundForActiveRun(): () -> Unit` = **an acquisition of the same tracker**. **No new services, no changes to Manifest, no changes to `ChatGenerationForegroundService`**.
+- `ForegroundWorkTracker`: private count `activeCount` → `holders`, add read-only `val activeCount`, add KDoc. **Counting semantics remain unchanged**.
 
-### C. 红线由引用计数本身保证
+### C. The red line is guaranteed by the reference count itself
 
-服务起点/终点由**同一个计数**决定：第一个 claim 启、最后一个 claim 停 ⇒ ① 编排结束**不会**停掉仍在生成的服务；② 计数归零**不会**让服务常驻（无活跃 run 时服务必撤）。
+The starting point/end point of the service is determined by the same count: the first claim is started and the last claim is stopped ⇒ ① The end of orchestration will not stop the service that is still being generated; ② When the count reaches zero, it will not make the service permanent (the service will be removed when there is no active run).
 
-### 验证硬证据
+### Verify hard evidence
 
-- **CI 三 run 全绿**：push `37091194979` + PR `37091205626`；合并后 master push `37091872218` **success**。
-- artifact `unit-test-report` 实核：全仓 **2124 tests / 0 failures / 0 skipped**（2118 → **+6**，正是新用例数）；逐类确认 `ForegroundWorkTrackerTest` **8/0/0**（2 既有 + 6 新）。
-- **本地 harness `p208/harness.py`**：真 kotlinc + JUnit4 ⇒ **`OK (8 tests)`**（`ForegroundWorkTracker` 只依赖 `java.util.concurrent.atomic`：零 stub、零 Android、零协程）。
-- **`p208/selfcheck.py` 14/14 PASS**：claim 唯一取用点、`finally` 唯一释放点、body 拆分未动 run 逻辑（early return / `SubAgentSurface.release` 仍在）、tracker 计数改名无残留、`ChatService` 无第三个 FGS 启动点。
+- **CI three runs are all green**: push `37091194979` + PR `37091205626`; after merging, master push `37091872218` **success**.
+- Artifact `unit-test-report` verification: full warehouse **2124 tests / 0 failures / 0 skipped** (2118 → **+6**, exactly the number of new use cases); confirm category by category `ForegroundWorkTrackerTest` **8/0/0** (2 existing + 6 new).
+- **Local harness `p208/harness.py`**: true kotlinc + JUnit4 ⇒ **`OK (8 tests)`** (`ForegroundWorkTracker` only depends on `java.util.concurrent.atomic`: zero stubs, zero Android, zero coroutines).
+- **`p208/selfcheck.py` 14/14 PASS**: claim is the only access point, `finally` is the only release point, body split is not moved, run logic is still there (early return / `SubAgentSurface.release` is still there), tracker count is renamed without residue, `ChatService` has no third FGS start point.
 
-### 新坑 / 手法
+### New pit/technique
 
-- ★★ **"新文件"落笔前先 `ls` 目标路径**：本卡原计划新建 `ForegroundWorkTrackerTest.kt`，patch 直接 ABORT（`refusing to overwrite existing …`）—— 上游其实**已有**该文件（2 个用例）。改为**扩充**既有文件（原文保留 + 追加 6 例）：diff 更小、也不吃掉别人的测试。守卫脚本的"拒绝覆盖"这次真的挡住了事故。
-- ★ **artifact 的 `archive_download_url` 重定向后不能带 `Authorization`**（Azure blob 直接 401）：`urllib` 会把 header 一路带到 302 目标；改用 `curl -sSL`（curl 跨主机自动剥 Authorization），或两段式先取 `.../artifacts/{id}/zip`。
-- ★ `jq` 解析 `actions/runs` 会因某个 run 的字段含控制字符直接 `parse error`（watch 脚本因此哑火）⇒ 状态查询改用 stdlib `json`（`p208/check_ci.py`）。
-- 本卡**零 UI、零 strings、零 Manifest**：验收（编排期锁屏/切后台不中断、结束通知消失）只能装机实测，文档口径以"计数语义 + CI 全绿"为硬证据。
+- ★★ **Before writing the "new file", `ls` target path**: This card originally planned to create a new `ForegroundWorkTrackerTest.kt`, and patch directly ABORT (`refusing to overwrite existing...`) - the upstream actually **already** has this file (2 use cases). Changed to **expand** the existing file (retain the original text + add 6 examples): the diff is smaller and does not eat other people's tests. The guard script's "deny override" actually blocked the accident this time.
+- ★ **artifact's `archive_download_url` cannot contain `Authorization`** after redirection (Azure blob directly 401): `urllib` will bring the header all the way to the 302 target; use `curl -sSL` instead (curl automatically strips Authorization across hosts), or take `.../artifacts/{id}/zip` first in two stages.
+- ★ `jq` parsing `actions/runs` will directly cause `parse error` because a certain run field contains control characters (the watch script will misfire because of this) ⇒ Use stdlib `json` (`p208/check_ci.py`) for status query.
+- This card **zero UI, zero strings, and zero manifest**: acceptance (screen lock/background uninterrupted during programming, end notification disappears) can only be installed and tested, and the document caliber uses "counting semantics + CI full green" as hard evidence.
 
-**下一卡 = P2-12a**（账本归属与展示 · 第 1 子卡：流式采集补齐）。
+**Next card = P2-12a** (Ledger ownership and display · 1st sub-card: Streaming collection completion).
 
-## P2-12a 完成记录（2026-10-03，PR #30 / squash `10cd571f`，**CI 三 run 全绿**）
+## P2-12a completed record (2026-10-03, PR #30 / squash `10cd571f`, **CI three runs all green**)
 
-**口径（用户 ask_user 全 A）**：① F1 本卡先修；② 归属键＝时间窗；③ 拆 4 子卡；④ 编排树入口＝统计页。
+**Caliber (user ask_user all A)**: ① F1 card must be repaired first; ② Attribution key = time window; ③ Remove 4 subcards; ④ Arrangement tree entry = statistics page.
 
-### 缺口（侦察实证，语言级证明）
+### Gap (reconnaissance evidence, language-level proof)
 
-P2-11 的采集装饰器 `UsageRecordingProvider` 是 `Provider<T> by delegate`，**只覆写 `generateText`**；`streamText` 直接透传。而主回合**默认走流式**（`Assistant.streamOutput = true` → `GenerationLoop` 用 `providerImpl.streamText`），且 `UsageCallContext` 只包了非流式分支 ⇒ **普通聊天（含工具回合）在 `usage_records` 里一行都没有**；只有 TITLE/SUGGESTION/COMPACTION/TRANSLATION 与 `streamOutput=false` 的助手有记录。P2-11 文档/冷库注记的前提（"所有路径最终都调 generateText"）**对流式不成立**。
-★ 补充事实：`ChatCompletionsAPI` 已请求 `stream_options.include_usage=true`，解码器产 `StreamChunk.Usage` ⇒ 修了就有数据。
+The collection decorator `UsageRecordingProvider` of P2-11 is `Provider<T> by delegate`, which only overrides `generateText`**; `streamText` is directly transparently transmitted. The main round **defaults to streaming** (`Assistant.streamOutput = true` → `GenerationLoop` uses `providerImpl.streamText`), and `UsageCallContext` only includes the non-streaming branch ⇒ **Normal chat (including tool round) does not have a line in `usage_records`**; only TITLE/SUGGESTION/COMPACTION/TRANSLATION and Helpers for `streamOutput=false` are documented. P2-11 The premise of document/cold storage annotation ("all paths will eventually adjust generateText") **Convection type is not established**.
+★ Additional facts: `ChatCompletionsAPI` has requested `stream_options.include_usage=true`, and the decoder produces `StreamChunk.Usage` ⇒ There will be data after repair.
 
-### 改动面（4 文件，+229 −11；2 新文件）
+### Changes (4 files, +229 −11; 2 new files)
 
-- `data/usage/UsageRecordingProvider.kt`：新增 `streamText` 覆写 → `recordUsageOnce` 包流；**急切**读 `UsageCallContext`（流可能稍后/重试才被收集）；`generateText`/`streamText` 收敛到同一 `recordCall`；非流式路径 `streaming=false`、行为逐字节不变。
-- `data/usage/UsageStreamRecorder.kt` ✨（纯）：`Flow<T>.recordUsageOnce(select, record)` —— 元素原样透传；按 `TokenUsage.merge` 同规则合并；正常完成后只写一行；无 usage / 失败 / 取消 ⇒ 不写；重复收集不重复写；`record` 抛异常吞掉、`CancellationException` 原样抛。
-- `data/ai/GenerationLoop.kt`：流式调用点包上与非流式同形的 `UsageCallContext`（`stepIndex>0` ⇒ TOOL_LOOP 否则 MAIN；带 conversationId/assistantId）。
-- `test/.../data/usage/UsageStreamRecorderTest.kt` ✨：5 例。
+- `data/usage/UsageRecordingProvider.kt`: Added `streamText` override → `recordUsageOnce` package stream; **eager** read `UsageCallContext` (stream may not be collected until later/retried); `generateText`/`streamText` converge to the same `recordCall`; non-streaming path `streaming=false`, behavior unchanged byte by byte.
+- `data/usage/UsageStreamRecorder.kt` ✨ (Pure): `Flow<T>.recordUsageOnce(select, record)` —— Elements are transparently transmitted as they are; merged according to the same rules as `TokenUsage.merge`; only write one line after normal completion; no usage / failure / cancel ⇒ do not write; repeat collection without repeated writing; `record` Throw the exception and swallow it, throw `CancellationException` as is.
+- `data/ai/GenerationLoop.kt`: `UsageCallContext` on streaming callpoint package identical to non-streaming (`stepIndex>0` ⇒ TOOL_LOOP otherwise MAIN; with conversationId/assistantId).
+- `test/.../data/usage/UsageStreamRecorderTest.kt` ✨: 5 examples.
 
-### 验证硬证据
+### Verify hard evidence
 
-- **CI 三 run 全绿**：push `37093470273` + PR `37093477515`；合并后 master push `37094247629` **success**。
-- artifact `unit-test-report` 实核：全仓 **2129 tests / 0 failures / 0 skipped**（2124 → **+5**）；逐类确认 `UsageStreamRecorderTest` **5/0/0**。
-- **本地 harness `p212/harness.py`**：真 kotlinc + JUnit4 ⇒ **`OK (5 tests)`**（零 stub；`Usage.kt` 只依赖 kotlinx.serialization）。
-- **`p212/selfcheck.py` 18/18 PASS**。
+- **CI three runs are all green**: push `37093470273` + PR `37093477515`; after merging, master push `37094247629` **success**.
+- Artifact `unit-test-report` verification: full warehouse **2129 tests / 0 failures / 0 skipped** (2124 → **+5**); confirm `UsageStreamRecorderTest` **5/0/0** category by category.
+- **Local harness `p212/harness.py`**: true kotlinc + JUnit4 ⇒ **`OK (5 tests)`** (zero stubs; `Usage.kt` only depends on kotlinx.serialization).
+- **`p212/selfcheck.py` 18/18 PASS**.
 
-### 新坑 / 手法
+### New pit/technique
 
-- ★ **`merge` 是 `ai.core` 的顶层扩展函数，跨包必须显式 `import me.rerere.ai.core.merge`**（`TokenUsage?.merge`）—— 首轮 harness 编译因此失败（`unresolved reference 'merge'`），其余逻辑全对。教训：挪用别处的扩展函数，别忘连 import 一起搬。
-- ★ 附带的**行为外溢**（可接受）：连接测试 `ProviderConnectionTester` 也经 `providerManager.getProviderByType` ⇒ 其流式那半现在也会记一行（purpose=UNKNOWN）。因**非流式那半本就已记**，属一致化、非回归；UNKNOWN 正是"未接线路径必须可见"的设计。
+- ★ **`merge` is the top-level extension function of `ai.core`. Cross-package must explicitly `import me.rerere.ai.core.merge`** (`TokenUsage?.merge`) - the first round of harness compilation failed (`unresolved reference 'merge'`), and the rest of the logic is correct. Lesson: When calling extension functions from elsewhere, don’t forget to import them too.
+- ★ Incidental **Behavioral Spill** (acceptable): The connection test `ProviderConnectionTester` also passes `providerManager.getProviderByType` ⇒ Its streaming half now also remembers a line (purpose=UNKNOWN). Because the non-streaming half is already remembered, it is consistent and non-regressive; UNKNOWN is the design of "unwired paths must be visible".
 
-**下一卡 = P2-12b**（回合视图：footer 升级 + 可展开逐次 + 估算 vs 真实标注；归属键＝时间窗）。
+**Next card = P2-12b** (turn view: footer upgrade + expandable step-by-step + estimated vs real annotation; attribution key = time window).
 
-## P2-12b 完成记录（2026-10-03，PR #31 / squash `e2a14cef`，**CI 双 run 全绿**）
+## P2-12b completed record (2026-10-03, PR #31 / squash `e2a14cef`, **CI double run all green**)
 
-**口径（用户 ask_user 全 A + 一条实核修订）**：① 优先账本，窗口无记录则回退现有 `message.usage`（行为不变）；② 内联展开（`AnimatedVisibility`）；③ 显式参数下钻；④ provider 自报 cost=真实、价格表算出=估算（`~` 前缀）；⑤ 窗口内全部记录计入、按用途标签区分；★⑥ **窗口 = `[本节点 createdAt, 下一节点 createdAt)`（末节点开区间）+ 按 purpose 排除 `TITLE`/`SUGGESTION`**。
+**Caliber (user ask_user all A + one verification revision)**: ① Prioritize the ledger, if there is no record in the window, fall back to the existing `message.usage` (the behavior remains unchanged); ② Inline expansion (`AnimatedVisibility`); ③ Explicit parameter drill-down; ④ Provider self-report cost=real, price list calculation=estimate (`~` prefix); ⑤ All records in the window are included and distinguished by purpose tags; ★⑥ **Window = `[this node createdAt, next node createdAt)` (end node opened interval) + exclude `TITLE`/`SUGGESTION`** by purpose.
 
-### 缺口（侦察实证）
-footer 只读 `message.usage`，而它由 `StreamChunkHandler` 的 `TokenUsage.merge` **覆盖式**合并而来 ⇒ 含工具调用的回合显示的是**最后一次**调用的数字（P2-11 缺陷 A3）。账本每往返一行，回合窗口求和才读得到整回合。
+### Gap (reconnaissance evidence)
+footer only reads `message.usage`, which is merged by **overwriting** of `TokenUsage.merge` of `StreamChunkHandler` ⇒ Rounds containing tool calls display the number of the **last** call (P2-11 Bug A3). Every time a row of the ledger is round-tripped, the round window is summed to read the entire round.
 
-### A. 窗口口径为何必须修订（两条硬事实）
-- ★**流式记录晚于 `finishedAt`**：provider 先发 `Finish` 块 → `StreamChunkHandler` 立刻把 `message.finishedAt` 盖成此刻；流 flow 结束后 `recordUsageOnce` 才落库 ⇒ 严格 `[createdAt, finishedAt]` 会**漏掉全部流式记录**（默认路径）。故窗口收在**下一节点**的 `createdAt`（天然收下尾部延迟、又不漏进下一回合）。
-- ★**标题/建议混入**：回合结束后 `ChatService` 立刻 `launchAuxJob(SUGGESTION)`（每回合）/ `TITLE`（首回合），二者都带 `conversationId`、落在同一段 ⇒ 时间窗无法区分，必须按 purpose 排除，否则每回合多算一次。
-- ★**刷新时机**：账本行落库晚于 `finishedAt` 持久化 ⇒ `turnUsages` 除按节点时间戳重查外，还需在 `conversationJob` 转空闲时**再查一次**（用 `combine(conversation, conversationJob)`），否则刚结束的回合会卡在回退态直到下一条消息。
+### A. Why the window caliber must be revised (two hard facts)
+- ★**Streaming record is later than `finishedAt`**: provider sends `Finish` block first → `StreamChunkHandler` immediately covers `message.finishedAt` at this moment; `recordUsageOnce` is not dropped until after the flow ends. ⇒ Strict `[createdAt, finishedAt]` will **miss all streaming records** (default path). Therefore, the window is closed at `createdAt` of **next node** (the tail is naturally closed and delayed without leaking into the next round).
+- ★**Title/Suggestion Mixing**: `ChatService` immediately after the round `launchAuxJob(SUGGESTION)` (each round) / `TITLE` (first round), both have `conversationId` and fall in the same period ⇒ The time window cannot be distinguished and must be excluded by purpose, otherwise it will be counted once per round.
+- ★**Refresh timing**: The ledger row is dropped into the database later than `finishedAt` and is persisted ⇒ `turnUsages` In addition to re-checking according to the node timestamp, it is also necessary to check again when `conversationJob` becomes idle (using `combine(conversation, conversationJob)`), otherwise the round that just ended will be stuck in the fallback state until the next message.
 
-### B. 改动面（15 文件，+676 −2；3 新文件）
-- `data/usage/UsageTurnView.kt` ✨（纯）：`UsageTurnWindow` / `UsageCallView` / `TurnUsageView`（含 `estimatedCostOnly`）+ `UsageTurnViewFactory`（`windowsFor` 窗口切分 / `isTurnCall` 过滤 / `aggregate` 求和 / `map`）。缓存命中**只在上报过缓存字段的行**上求和（`cachedTokensReported`）；缺价一律 `null`，绝不当 0。
-- `UsageRecordDao.forConversation` + `UsageLedger.recordsForConversation`：按会话的有界读取（`QUERY_LIMIT`）。
-- `ChatVM.turnUsages` ✨：`消息id -> TurnUsageView`；`combine(节点时间戳, conversationJob 是否繁忙)` → `distinctUntilChanged` → `flatMapLatest` 查库 → `stateIn(WhileSubscribed(5_000L))`；读取失败 ⇒ 空 map（回退）。
-- `ui/.../message/ChatMessageTurnUsageLine.kt` ✨：折叠态 `N calls` + 输入(含命中率)/输出/成本 + 展开箭头；展开列逐次（用途 · 输入→输出 · 缓存 · 成本 · 耗时）。成本 provider 自报原样、价格表算出加 `~`。
-- `ChatMessageNerdLine` 加可选 `turnUsage`：有账本行 → 回合视图，无 → **原单次 footer 逐字节不变**（`turnUsage == null && usage != null` 才走旧分支）。
-- 下钻：`ChatPage`（`vm.turnUsages.collectAsStateWithLifecycle()`）→ `ChatList`（两处签名 + 转发）→ `ChatMessage` → `ChatMessageNerdLine`（各加可选参数，其他调用点零影响）。
-- `ViewModelModule` 注入 `usageLedger`；三语 strings 各 +13。
-- ★**既有测试连带**：`UsageRecordDao` 增方法 ⇒ 替身 `UsageCallRecorderTest.FakeDao` 必须补 `forConversation`（CI `compileDebugUnitTestKotlin` 才会过）。
+### B. Changes (15 files, +676 −2; 3 new files)
+- `data/usage/UsageTurnView.kt` ✨ (Pure): `UsageTurnWindow` / `UsageCallView` / `TurnUsageView` (with `estimatedCostOnly`) + `UsageTurnViewFactory` (`windowsFor` window splitting / `isTurnCall` filtering / `aggregate` summing / `map`). Cache hits are only summed on rows with cached fields reported (`cachedTokensReported`); the missing value is always `null`, never 0.
+- `UsageRecordDao.forConversation` + `UsageLedger.recordsForConversation`: Bounded reads per session (`QUERY_LIMIT`).
+- `ChatVM.turnUsages` ✨: `Message id -> TurnUsageView`; `combine(node ​​timestamp, whether conversationJob is busy)` → `distinctUntilChanged` → `flatMapLatest` Check library → `stateIn(WhileSubscribed(5_000L))`; Failed to read ⇒ Empty map (rollback).
+- `ui/.../message/ChatMessageTurnUsageLine.kt` ✨: folded state `N calls` + input (including hit rate)/output/cost + expand arrow; expand the columns one by one (purpose · input→output · cache · cost · time-consuming). The cost is reported by the provider as it is, and the price list is calculated with `~` added.
+- `ChatMessageNerdLine` adds optional `turnUsage`: with ledger line → turn view, without → **The original single footer remains unchanged byte by byte** (`turnUsage == null && usage != null` will take the old branch).
+- Drill down: `ChatPage` (`vm.turnUsages.collectAsStateWithLifecycle()`) → `ChatList` (two signatures + forwarding) → `ChatMessage` → `ChatMessageNerdLine` (each plus optional parameters, other call points have zero impact).
+- `ViewModelModule` injects `usageLedger`; trilingual strings +13 each.
+- ★**In conjunction with existing tests**: `UsageRecordDao` added method ⇒ substitute `UsageCallRecorderTest.FakeDao` must be added `forConversation` (CI `compileDebugUnitTestKotlin` will pass).
 
-### C. 验证硬证据
-- **CI 双 run 全绿**：push `37098569754` + PR `37098572227`；合并后 master push `37099344046` **success**。
-- artifact `unit-test-report` 实核：全仓 **2142 tests / 0 failures / 0 skipped**（2129 → **+13**）；逐类确认 `UsageTurnViewTest` **13/0/0**。
-- **本地 harness `p212b/harness.py`**：真 kotlinc + JUnit4 ⇒ **`OK (13 tests)`**（零 stub；`UsageTurnView` 只依赖 `UsageRecordEntity`(room-common) + `UsagePurpose`）。
-- **`p212b/selfcheck.py` 55/55 PASS**：红线文件未动、锚点唯一、三语键数与集合、`R.string` 引用全解析、**`data.usage` 的 import 必须能解析到真实声明**。
+### C. Verify hard evidence
+- **CI double run all green**: push `37098569754` + PR `37098572227`; after merging, master push `37099344046` **success**.
+- artifact `unit-test-report` verification: full warehouse **2142 tests / 0 failures / 0 skipped** (2129 → **+13**); confirm `UsageTurnViewTest` **13/0/0** category by category.
+- **Local harness `p212b/harness.py`**: true kotlinc + JUnit4 ⇒ **`OK (13 tests)`** (zero stub; `UsageTurnView` only depends on `UsageRecordEntity`(room-common) + `UsagePurpose`).
+- **`p212b/selfcheck.py` 55/55 PASS**: The redline file is not moved, the anchor point is unique, the number and collection of trilingual keys, `R.string` reference is fully parsed, **`data.usage`’s import must be able to parse the real statement**.
 
-### 新坑 / 手法
-- ★★**文件名 ≠ 类名**：新文件叫 `UsageTurnView.kt`，但类是 `TurnUsageView` ⇒ ChatVM 里写成 `import ...UsageTurnView` 直接编译失败（`ChatVM.kt:39 Unresolved reference`）。本地 harness 只编纯文件，**覆盖不到** ⇒ 新增自查「`data.usage` 的 import 必须解析到该包真实声明」（本次立即抓到）。教训：**局部 harness 的覆盖盲区要用结构化自查补**。
-- ★★**改接口要连带改测试替身**：给 `UsageRecordDao` 加方法后，`UsageCallRecorderTest.FakeDao` 未实现新方法 ⇒ `:app:compileDebugUnitTestKotlin FAILED`（第一轮 CI 只编到主源码，第二轮才编到测试源，于是**同一次 CI 分两次暴露问题**）。改 DAO/接口前先 `grep ": XxxDao"` 找替身。
-- ★ **amend + force-push 修同一张卡的提交**：`git add -A && git commit --amend --no-edit && git push --force <token-url> <branch>`（单卡单 commit，squash 合并前一贯做法）。
-- ★ artifact 取法与统计口径沿用 12a（`curl -sSL` 剥 Authorization、stdlib json、按 name 过滤）。
+### New pit/technique
+- ★★**File name ≠ Class name**: The new file is called `UsageTurnView.kt`, but the class is `TurnUsageView` ⇒ Written as `import...UsageTurnView` in ChatVM, direct compilation fails (`ChatVM.kt:39 Unresolved reference`). Local harness only compiles pure files, **not covered** ⇒ Added self-check "the import of `data.usage` must resolve to the real statement of the package" (caught immediately this time). Lesson: **The coverage blind spots of local harnesses must be filled with structured self-examination**.
+- ★★**Changing the interface requires changing the test double**: After adding methods to `UsageRecordDao`, `UsageCallRecorderTest.FakeDao` did not implement the new method ⇒ `:app:compileDebugUnitTestKotlin FAILED` (the first round of CI only compiled the main source code, and the second round only compiled the test source, so **the same CI exposed the problem twice**). Before changing the DAO/interface, first `grep ": XxxDao"` to find a substitute.
+- ★ **amend + force-push to fix the commit of the same card**: `git add -A && git commit --amend --no-edit && git push --force <token-url> <branch>` (single card single commit, the usual practice before squash merging).
+- ★ The artifact acquisition method and statistical caliber follow 12a (`curl -sSL` strips Authorization, stdlib json, and filters by name).
 
-## P2-12c 完成记录（2026-10-03，PR #32 / squash `4c06a69a`，**CI 双 run 全绿**）
+## P2-12c completed record (2026-10-03, PR #32 / squash `4c06a69a`, **CI double run all green**)
 
-**口径（用户 ask_user 全 A）**：① 新增「用量账本」板块，**既有卡片不动**（两源窗口不同、永不相加）；② 助手维度：行自带 `assistantId` → 否，用 `conversationId` 反查会话所属助手 → 仍无则「未知」；③ 用途维度**全部列出**（含 `TITLE`/`SUGGESTION` —— 12b 的排除只针对「回合归属」）；④ 每维一张卡：Top-N 行 + 占比条 + tokens + 成本，可展开全部；⑤ 窗口固定 **90 天**（= 账本保留窗）；⑥ 成本沿用 12b（provider 自报裸值、价格表算出加 `~`）。
+**Caliber (user ask_user all A)**: ① Add the "Usage Ledger" section, **Existing cards will not move** (the two source windows are different and will never be added); ② Assistant dimension: the row comes with `assistantId` → No, use `conversationId` to check the assistant to which the session belongs → If there is still none, it will be "unknown"; ③ Usage dimension **List all** (inclusive) `TITLE`/`SUGGESTION` - the exclusion of 12b is only for "round attribution"); ④ One card per dimension: Top-N rows + proportion bar + tokens + cost, all can be expanded; ⑤ The window is fixed for **90 days** (= ledger retention window); ⑥ The cost follows 12b (provider self-reported bare value, price list calculation plus `~`).
 
-### 缺口（侦察实证）
-统计页此前**只读 `message.usage`**（`MessageNodeDAO.getTokenStats` 从 `message_node.messages` JSON 里 `json_extract`），**零账本接入** ⇒ 能数 token，但答不出「谁 / 哪天 / 什么用途 / 哪个模型花的」。
+### Gap (reconnaissance evidence)
+The statistics page was previously **read-only `message.usage`** (`MessageNodeDAO.getTokenStats` from `message_node.messages` JSON in `json_extract`), **zero ledger access** ⇒ can count tokens, but cannot answer "who/what day/what purpose/which model spent it".
 
-### A. 三条决定口径的硬事实
-- ★**`assistantId` 只有主回合填**：`grep UsageCallContext(` 全仓只有 `GenerationLoop.kt:1468`（MAIN / TOOL_LOOP）带 `assistantId`；`ChatService` 的 TITLE / SUGGESTION / COMPACTION 只带 `conversationId`，`TranslationHandler` 两者皆无 ⇒ 辅助调用行的 `assistant_id` 恒 null。账本与 `conversationentity` 分属两个 DB 文件、不能 SQL join ⇒ 助手回退在 Kotlin 侧解析。
-- ★**账本 ≠ 消息表**：账本仅 90 天、且 P2-12a 前流式零记录 ⇒ 替换既有卡片会「数字倒退」。故只**新增**。
-- ★**必须有界读**：`QUERY_LIMIT=1000` 太小 ⇒ 新 `STATS_QUERY_LIMIT=20000`，且复用既有 `UsageRecordDao.since`（**不改 DAO ⇒ `UsageCallRecorderTest.FakeDao` 替身零改动**）。
+### A. Three hard facts that determine the caliber
+- ★**`assistantId` is only filled in the main round**: `grep UsageCallContext(` The whole position only has `GenerationLoop.kt:1468` (MAIN / TOOL_LOOP) with `assistantId`; the TITLE / SUGGESTION / COMPACTION of `ChatService` only has `conversationId`, `TranslationHandler` has neither ⇒ auxiliary call line `assistant_id` is always null. The ledger and `conversationentity` belong to two DB files and cannot be SQL join ⇒ The assistant falls back and is parsed on the Kotlin side.
+- ★**Ledger ≠ Message Table**: The ledger is only 90 days old and has zero records before P2-12a flow. ⇒ Replacing existing cards will cause "digital regression". Therefore, only **new** is added.
+- ★**Must have bounded read**: `QUERY_LIMIT=1000` is too small ⇒ New `STATS_QUERY_LIMIT=20000`, and reuse the existing `UsageRecordDao.since` (**No change to DAO ⇒ `UsageCallRecorderTest.FakeDao` substitute zero change**).
 
-### B. 改动面（8 文件，+899；2 新文件）
-- `data/usage/UsageStatsView.kt` ✨（纯）：`UsageStatBucket`（含 `totalTokens` / `cacheHitRate` / `estimatedCostOnly`）+ `LedgerStatsView`（四维 + `total` + `shareOfTokens`）+ `UsageStatsFactory.build(records, zone, assistantOfConversation)`（四维分组；未知键 `"unknown"`；成本 null 不当 0；缓存只累加 `cachedTokensReported` 的行）。
-- 新测试 `data/usage/UsageStatsViewTest.kt` **22 例**。
-- `UsageLedgerDefaults.STATS_QUERY_LIMIT` + `UsageLedger.recordsSince(sinceMs, limit)`（复用 `dao.since`）。
-- `StatsVM`：注入 `usageLedger`；新 `ledgerStats`（null = 未加载 / 读失败 ⇒ 板块不渲染）+ `assistantNames`（id → 名）；`loadLedger()` 读 90 天 + `conversationDAO.getAll().first()` 建 conversation → assistant 映射（best effort）。
-- `StatsPage`：新 `LedgerStatsSection` + `LedgerBucketCard` + `LedgerBucketRow`（占比条）+ `ledgerCostText` + `purposeLabelRes`；`formatCost` 跨包复用（同 module `internal`）。
-- 三语 strings 各 +13（含补 12b 缺的 `chat_message_usage_purpose_title` / `_suggestion`）。
+### B. Changes (8 files, +899; 2 new files)
+- `data/usage/UsageStatsView.kt` ✨ (Pure): `UsageStatBucket` (with `totalTokens` / `cacheHitRate` / `estimatedCostOnly`) + `LedgerStatsView` (4D + `total` + `shareOfTokens`) + `UsageStatsFactory.build(records, zone, assistantOfConversation)` (four-dimensional grouping; unknown key `"unknown"`; cost null inappropriate 0; cache only accumulates rows with `cachedTokensReported`).
+- New test `data/usage/UsageStatsViewTest.kt` **22 examples**.
+- `UsageLedgerDefaults.STATS_QUERY_LIMIT` + `UsageLedger.recordsSince(sinceMs, limit)` (reuse `dao.since`).
+- `StatsVM`: Inject `usageLedger`; new `ledgerStats` (null = not loaded/read failed ⇒ section not rendered) + `assistantNames` (id → name); `loadLedger()` read 90 days + `conversationDAO.getAll().first()` build conversation → assistant mapping (best effort).
+- `StatsPage`: New `LedgerStatsSection` + `LedgerBucketCard` + `LedgerBucketRow` (proportion bar) + `ledgerCostText` + `purposeLabelRes`; `formatCost` is reused across packages (same as module `internal`).
+- Three language strings +13 each (including `chat_message_usage_purpose_title` / `_suggestion` that fills in 12b).
 
-### C. 验证硬证据
-- **CI 双 run 全绿**：push `37102306888` + PR `37102309515`（sha `736c6072`）；合并后 master `4c06a69a`。
-- artifact `unit-test-report` 实核：全仓 **2164 tests / 0 failures / 0 skipped**（2142 → **+22**）；逐类确认 `UsageStatsViewTest` **22/0/0**。
-- **本地 harness `p212c/harness.py`**：真 kotlinc + JUnit4 ⇒ **`OK (22 tests)`**（零 stub）。
-- **`p212c/selfcheck.py` 122/122 PASS**：红线未动、锚点唯一、`R.string` 全解析、**单文件键不重复**、**`data.usage` 的 import 解析到真实声明**。
+### C. Verify hard evidence
+- **CI double run all green**: push `37102306888` + PR `37102309515` (sha `736c6072`); after merge, master `4c06a69a`.
+- Artifact `unit-test-report` verification: full warehouse **2164 tests / 0 failures / 0 skipped** (2142 → **+22**); confirm category by category `UsageStatsViewTest` **22/0/0**.
+- **Local harness `p212c/harness.py`**: true kotlinc + JUnit4 ⇒ **`OK (22 tests)`** (zero stubs).
+- **`p212c/selfcheck.py` 122/122 PASS**: The red line is not moved, the anchor point is unique, `R.string` is fully parsed, **single file keys are not repeated**, **the import of `data.usage` is resolved to the real statement**.
 
-### 新坑 / 手法
-- ★★**字符串锚点里别重复既有行**：把新 `title` / `suggestion` 插在 `purpose_unknown` 前时，new 文本里又写了一遍**已存在**的 `purpose_translation` ⇒ 资源合并 `Found item String/... more than one time`，`:app:packageDebugResources` 首轮即挂。**自查已补**「单文件内键不重复」。
-- ★★**改 stage 文件后必须重新 put.sh**：只把修正版单独 base64 推到 REPO 跑通 harness，却忘了同步 `/tmp/p212c/files` ⇒ 之后「重置 + 重放 patch」又用旧 stage 覆盖回去，**第二轮 CI** 才在 `:app:compileDebugUnitTestKotlin` 暴露。**stage 是唯一真相源，改了就得重传**。
-- ★ `assertEquals(Float, Float, Double)` 在 JUnit 无此重载：delta 必须写 `1e-6f`。本地 kotlinc 与 CI 同报此错（harness 本可抓到，同上因 stage 未同步才漏到 CI）。
-- ★ 沿用：`curl -sSL` 剥 Authorization、stdlib json（jq 会 parse error）、artifact 按 name 过滤。
+### New pit/technique
+- ★★**Don’t repeat existing lines in string anchors**: When inserting new `title` / `suggestion` in front of `purpose_unknown`, the **existing** `purpose_translation` is written again in the new text. ⇒ Resource merging `Found item String/... more than one time`, `:app:packageDebugResources` will hang in the first round. **Self-examination has been completed** "The keys within a single file are not repeated".
+- ★★**After changing the stage file, you must re-put.sh**: you only pushed the modified base64 version to the REPO run-through harness, but forgot to synchronize `/tmp/p212c/files` ⇒ Afterwards, the "reset + replay patch" was overwritten with the old stage, and the **second round of CI** was exposed in `:app:compileDebugUnitTestKotlin`. **stage is the only source of truth. If it is changed, it must be retransmitted**.
+- ★ `assertEquals(Float, Float, Double)` has no such overload in JUnit: delta must be written as `1e-6f`. Local kotlinc and CI report this error at the same time (harness could have caught it, but it was missed to CI because the stage was not synchronized as above).
+- ★ Inherited: `curl -sSL` strips Authorization, stdlib json (jq will parse error), and artifacts are filtered by name.
 
-## P2-12d 完成记录（2026-10-03，PR #33 / squash `395ac707`，**CI 双 run 全绿**）
+## P2-12d completed record (2026-10-03, PR #33 / squash `395ac707`, **CI double run all green**)
 
-**口径（用户 ask_user 全 A）**：① 本卡补子 run 归属写入（顺带修好 P2-13 输入）；② 树骨架＝`agent_runs`（`kind=subagent`），token/成本按 `run_id` 汇总；③ 入口＝统计页内嵌「编排树」卡片（父会话分组、可展开）；④ 范围＝最近 50 条 run。
+**Caliber (user ask_user all A)**: ① The sub-run ownership of this card is written (by the way, P2-13 input is fixed); ② Tree skeleton = `agent_runs` (`kind=subagent`), token/cost is summarized by `run_id`; ③ Entry = embedded "Arrangement Tree" card in the statistics page (parent session grouping, expandable); ④ Scope = the latest 50 runs.
 
-### 缺口（侦察实证）
-`usage_records.run_id` / `parent_run_id` 从 P2-11 就有、编排树与 P2-13 都读它们，**但全仓 6 处 `UsageCallContext(...)` 无一处填过**（GenerationLoop 只带 conversationId/assistantId；ChatService 三处只带 conversationId；TranslationHandler 皆无）⇒ 子 agent 的调用落库时两字段恒 null：「父→子」树零数据源，`tokensForParentRun()` 恒 0（P2-07 设的上限形同虚设）。
+### Gap (reconnaissance evidence)
+`usage_records.run_id` / `parent_run_id` exists from P2-11, and the arrangement tree and P2-13 read them, **but `UsageCallContext(...)` is not filled in in any of the 6 places** (GenerationLoop only has conversationId/assistantId; ChatService only has conversationId in three places; TranslationHandler has none) ⇒ Sub-agent When the call is dropped into the library, the two fields are always null: the "parent→child" tree has zero data source, and `tokensForParentRun()` is always 0 (the upper limit set in P2-07 is in vain).
 
-### A. 注入点为什么是注册表
-子 agent 经 `chatService.sendMessage(子会话)` 进聊天管线，而**生成 job 跑在 `appScope.launch`** ⇒ 派发方的 `withContext` **传不进那个 job**。故仿 `HeadlessConversations`：新增 `UsageRunContexts`（进程级 `conversationId → Attribution(runId, parentRunId, purpose)`），`GenerationLoop` 构造 ambient context 时读取。
-★ 边界：`ChatService` 的 TITLE/SUGGESTION/COMPACTION 与 `TranslationHandler` **不动**（红线）⇒ 这些辅助行 `run_id` 仍 null、不计入编排（预算只统计编排内子 run 消耗，口径可接受）。
+### A. Why is the injection point the registry?
+The child agent enters the chat pipeline through `chatService.sendMessage(child session)`, and the generated job runs in `appScope.launch`** ⇒ the dispatcher's `withContext` **cannot pass into that job**. So imitate `HeadlessConversations`: add `UsageRunContexts` (process-level `conversationId → Attribution(runId, parentRunId, purpose)`), which is read when `GenerationLoop` constructs the ambient context.
+★ Boundary: TITLE/SUGGESTION/COMPACTION of `ChatService` and `TranslationHandler` **not moving** (red line) ⇒ These auxiliary rows `run_id` are still null and are not included in the arrangement (the budget only counts the sub-run consumption within the arrangement, and the caliber is acceptable).
 
-### B. 改动面（11 文件，+968 −2；4 新文件）
-- `data/usage/UsageRunContexts.kt` ✨（纯）：`Attribution` + `mark/get/unmarkRun/unmarkConversation/clear`；默认 `purpose = SUBAGENT`；**覆盖时双向清理**映射。
-- `data/usage/OrchestrationTree.kt` ✨（纯）：`OrchestrationNode` / `OrchestrationTree`（`childCount`/`totalTokens`/`providerCostUsd`/`costMicros`/`latestAtMs`/`hasRunningChild`）+ `OrchestrationTreeFactory.build(runs, records, maxTrees=20)`；只把 `subagent` 行当节点、按 `parentRunId` 分组；**无账本行的 run 仍出现**（0 调用）；**缺失价格不当 0**；label 从 `metadata_json` 解析、失败回退 `domainId.take(8)`。
-- 新测试 `UsageRunContextsTest.kt` **8 例** + `OrchestrationTreeTest.kt` **18 例**。
-- `SubAgentEngine.kt`：`HeadlessConversations.mark` 旁 `UsageRunContexts.mark(conv.id, runId, parentChatId)`；`executeRun` 的 `finally` 里 `unmarkRun(runId)`。
-- `GenerationLoop.kt`（**有意改**）：流式 + 非流式两处都 `val usageAttribution = conversationId?.let { UsageRunContexts.get(...) }`，写进 `UsageCallContext`（purpose 认 `usageAttribution?.purpose`，runId/parentRunId 一并带上）。交互对话解析 null ⇒ context 逐字节不变。
-- `StatsVM.kt`：注入 `AgentRunRepository`；`orchestrationTrees`（null=未加载）+ `conversationTitles`；`loadOrchestration()` 读最近 50 条 run + `recordsSince(min(createdAtMs))`（复用 12c，**不改 DAO ⇒ 替身零改动**）。
-- `StatsPage.kt`：`OrchestrationSection` / `OrchestrationTreeCard` / `OrchestrationChildRow`（状态点 + label + 状态 + 调用数 + tokens + 成本，可展开）。
-- 三语 strings 各 +9（`stats_page_orchestration_*`）。
+### B. Changes (11 files, +968 −2; 4 new files)
+- `data/usage/UsageRunContexts.kt` ✨ (Pure): `Attribution` + `mark/get/unmarkRun/unmarkConversation/clear`; Default `purpose = SUBAGENT`; **Clean in both directions when overwriting** mapping.
+- `data/usage/OrchestrationTree.kt` ✨ (Pure): `OrchestrationNode` / `OrchestrationTree` (`childCount`/`totalTokens`/`providerCostUsd`/`costMicros`/`latestAtMs`/`hasRunningChild`) + `OrchestrationTreeFactory.build(runs, records, maxTrees=20)`; only use `subagent` rows as nodes and group them by `parentRunId`; **Run of rows without ledger still appears** (0 calls); **Missing price is inappropriate 0**; label is parsed from `metadata_json`, and fails to fall back to `domainId.take(8)`.
+- New test `UsageRunContextsTest.kt` **8 examples** + `OrchestrationTreeTest.kt` **18 examples**.
+- `SubAgentEngine.kt`: `UsageRunContexts.mark(conv.id, runId, parentChatId)` next to `HeadlessConversations.mark`; `unmarkRun(runId)` in `finally` of `executeRun`.
+- `GenerationLoop.kt` (**Intentional change**): `val usageAttribution = conversationId?.let { UsageRunContexts.get(...) }` in both streaming + non-streaming, written into `UsageCallContext` (purpose identifies `usageAttribution?.purpose`, runId/parentRunId is also included). Interactive conversation parsing null ⇒ context unchanged byte by byte.
+- `StatsVM.kt`: Inject `AgentRunRepository`; `orchestrationTrees` (null=not loaded) + `conversationTitles`; `loadOrchestration()` read the last 50 records run + `recordsSince(min(createdAtMs))` (reuse 12c, **No changes to DAO ⇒ Zero changes to the double**).
+- `StatsPage.kt`: `OrchestrationSection` / `OrchestrationTreeCard` / `OrchestrationChildRow` (status point + label + status + number of calls + tokens + cost, expandable).
+- +9 each for trilingual strings (`stats_page_orchestration_*`).
 
-### C. 验证硬证据
-- **CI 双 run 全绿**：push `37104995022` + PR `37105001462`（sha `708c99e4`）；合并后 master `395ac707`。
-- artifact `unit-test-report` 实核：全仓 **2190 tests / 0 failures / 0 skipped**（2164 → **+26**）；逐类确认 `OrchestrationTreeTest` **18/0/0**、`UsageRunContextsTest` **8/0/0**。
-- **本地 harness `p212d/harness.py`**：真 kotlinc + JUnit4（零 stub；编 `UsageRunContexts` + `OrchestrationTree` + `UsagePurpose` + `UsageRecordEntity` + `AgentRun`）⇒ **`OK (26 tests)`**。
-- **`p212d/selfcheck.py` 149/149 PASS**：红线未动、**有意改动断言**（GenerationLoop/SubAgentEngine 必须在 touched 里）、锚点唯一、三语键集与不重复、`R.string` 全解析、**`data.usage` 的 import 解析到真实声明**。
+### C. Verify hard evidence
+- **CI double run all green**: push `37104995022` + PR `37105001462` (sha `708c99e4`); after merge, master `395ac707`.
+- Artifact `unit-test-report` verification: full warehouse **2190 tests / 0 failures / 0 skipped** (2164 → **+26**); confirm `OrchestrationTreeTest` **18/0/0**, `UsageRunContextsTest` **8/0/0** category by category.
+- **Local harness `p212d/harness.py`**: true kotlinc + JUnit4 (zero stub; compiled `UsageRunContexts` + `OrchestrationTree` + `UsagePurpose` + `UsageRecordEntity` + `AgentRun`) ⇒ **`OK (26 tests)`**.
+- **`p212d/selfcheck.py` 149/149 PASS**: The red line is not moved, **Intentional change of assertion** (GenerationLoop/SubAgentEngine must be in touched), unique anchor point, trilingual key set and non-duplication, `R.string` full parsing, **`data.usage`'s import is resolved to the real statement**.
 
-### 新坑 / 手法
-- ★★**双向映射要两边都清**：`UsageRunContexts.mark` 最初只清「新 run 的旧会话」一侧，漏了「本会话旧 run 的反向映射」⇒ 覆盖后再 `unmarkRun(旧run)` 会**误删新条目**。本地 harness 第一轮即抓到（26 例 1 败）。教训：**一对多映射的替换要同时维护正反两张表**。
-- ★ 沿用：**stage 是唯一真相源**（改了 `UsageRunContexts.kt` 后重新 `put.sh` 并覆盖 REPO 再跑 harness）；`curl -sSL` 剥 Authorization；stdlib json（jq 会 parse error）；artifact 按 name 过滤。
-- ★ 本卡**有意打破**「少动 GenerationLoop」红线：ambient `UsageCallContext` 只在模型调用点构造，那里就在 GenerationLoop —— 不改则无 run 归属。
+### New pit/technique
+- ★★**Bidirectional mapping needs to be cleared on both sides**: `UsageRunContexts.mark` initially only clears the "old session of the new run" side, missing the "reverse mapping of the old run of this session" ⇒ After overwriting, `unmarkRun (old run)` will **delete the new entry by mistake**. The local harness was caught in the first round (26 cases and 1 defeat). Lesson: **Replacement of one-to-many mapping requires maintaining both positive and negative tables**.
+- ★ Inherited: **stage is the only source of truth** (change `UsageRunContexts.kt` and re-run `put.sh` and overwrite REPO before running harness); `curl -sSL` strips Authorization; stdlib json (jq will parse error); artifacts are filtered by name.
+- ★ This card **intentionally breaks** the "Less Move GenerationLoop" red line: ambient `UsageCallContext` is only constructed at the model call point, where it is in GenerationLoop - if it is not changed, there will be no run ownership.
 
-## P2-13 完成记录（2026-10-03，PR #34 / squash `217df6b7`，**CI 三 run 全绿**）
+## P2-13 completed record (2026-10-03, PR #34 / squash `217df6b7`, **CI three runs all green**)
 
-**口径（用户 ask_user 全 A）**：① used ＝ **会话级累计**（`usage_records.parent_run_id = 父会话id` 的 in+out 之和，复用 `tokensForParentRun` ⇒ **零 DAO 改动**）；② 拒派信封**复用 `error` + `detail`**（`budget_exceeded`，与既有 `global_cap_reached` / `assistant_cap_reached` 同形，detail 带 used / budget / 超额三个数）；③ 回传字段＝`tokens_in` / `tokens_out`（回填 Phase 11 起就没人写过的死字段）+ `calls`（模型往返次数，区别于 `trip_count` 的工具轮）；④ **后台 run 的唤醒消息也带一行 usage 摘要**。
+**Caliber (user ask_user all A)**: ① used = **session level accumulation** (`usage_records.parent_run_id = sum of in+out of parent session id`, reuse `tokensForParentRun` ⇒ **zero DAO changes**); ② Reject envelope** reuse `error` + `detail`** (`budget_exceeded`, with existing `global_cap_reached` / `assistant_cap_reached` are of the same shape, detail with three numbers used / budget / excess); ③ Return fields = `tokens_in` / `tokens_out` (backfill dead fields that no one has written since Phase 11) + `calls` (the number of model round trips, different from the tool wheel of `trip_count`); ④ **Background run The wake-up message also comes with a one-line usage summary**.
 
-**改动面**：8 文件 / **+390 −0**（4 新文件 = `OrchestrationGate.kt` 68 + `RunUsageSummary.kt` 59 + 两测试 68/92；`SubAgentEngine.kt` +97；`SubAgentRun.kt` / `SubAgentTools.kt` / `AppModule.kt` 各 +2）。
+**Changes**: 8 files / **+390 −0** (4 new files = `OrchestrationGate.kt` 68 + `RunUsageSummary.kt` 59 + two tests 68/92; `SubAgentEngine.kt` +97; `SubAgentRun.kt` / `SubAgentTools.kt` / `AppModule.kt` +2 each).
 
-### A. 缺口（侦察实证）
-- `OrchestrationBudget`（P2-07，自带 15 例单测）自落地起**生产零调用点** —— `dispatch` 只做递归卫 / 请求校验 / 并发上限，从不读账本 ⇒ 上限是装饰品。
-- `SubAgentRun.tokensIn/tokensOut` 自 Phase 11 就有、`encodeRun` 一直在编码，**但全仓无一处写入** ⇒ 派发工具回给父的恒为 `0 / 0`。
-- P2-12d 把 `usage_records.run_id / parent_run_id` 真正填上之后，这两处才第一次**可修**。
+### A. Gap (reconnaissance evidence)
+- `OrchestrationBudget` (P2-07, comes with 15 single tests) has produced **zero call points** since its launch - `dispatch` only does recursive guarding/request verification/concurrency upper limit, and never reads the ledger ⇒ The upper limit is a decoration.
+- `SubAgentRun.tokensIn/tokensOut` has existed since Phase 11, `encodeRun` has been encoding, **but no one is written in the whole warehouse** ⇒ The dispatch tool returns to the parent is always `0 / 0`.
+- P2-12d After filling in `usage_records.run_id / parent_run_id`, these two places can be repaired for the first time.
 
-### B. 闸门落在哪、为什么
-`SubAgentEngine.dispatch` 是唯一咽喉（工具 / 工作流 / 外部自动化 / 未来调用者都经它），且 `DispatchResult.Reject → errEnv` 的信封通道现成。位置＝**请求校验之后、并发上限之前**（超预算按政策拒，而不是按容量拒）。
-- 天花板：`OrchestrationBudget.effectiveBudget(父助手.orchestrationTokenBudget, 专家.tokenBudget)`（专家覆盖父，D8）。
-- **短路**：助手无上限且未指名专家 ⇒ **直接 return，连设置与专家的读都不发生** ⇒ 未配置预算的装机逐字节回到今天。
-- `parentChatId == null`（cron / workflow / 外部自动化）⇒ 无编排根，**不设闸**。
-- 所有读都 `runCatching`：账本 / 设置抖动 ⇒ **降级为「不拒」**（遥测不得制造新失败模式）。
-- 拒绝只针对**已花费**，不预测本次成本 —— 所以「把树推过线的那一次」永远是**下一次**被拒（D8 原文的合同）。达顶即拒＝`used >= budget`。
+### B. Where does the gate fall and why?
+`SubAgentEngine.dispatch` is the only choke point (tools/workflows/external automation/future callers go through it), and the envelope channel for `DispatchResult.Reject → errEnv` is readily available. Position=**after request verification and before the concurrency upper limit** (over-budget requests are rejected based on policy, not capacity).
+- Ceiling: `OrchestrationBudget.effectiveBudget(parent helper.orchestrationTokenBudget, expert.tokenBudget)` (expert overrides parent, D8).
+- **Short-circuit**: The assistant has no upper limit and no expert is named ⇒ **Return directly, even the reading of settings and experts does not occur** ⇒ The installed machine without configured budget returns to today byte by byte.
+- `parentChatId == null` (cron/workflow/external automation) ⇒ No orchestration root, **no gate**.
+- All reads `runCatching`: ledger/setup jitter ⇒ **downgraded to "no rejection"** (telemetry must not create new failure modes).
+- Rejection only applies to **spent** and does not predict the current cost - so "the time when the tree is pushed over the line" is always the **next time** to be rejected (D8 original contract). Reject when reaching the top = `used >= budget`.
 
-### C. 回传：为什么必须写在终态之前
-`SubAgentRun` 一旦终态即冻结，而唤醒消息读的就是同一条 entry ⇒ `attachRunUsage` 在**写终态之前**调用（timed-out / succeeded / 抛异常三条终态路径各一处）。
-- 读法＝`usageLedger.recordsForConversation(子conv.id)` **再按 `runId` 过滤**（而非走 `run_id` 的新 DAO 查询）⇒ **零 DAO 改动 ⇒ `UsageCallRecorderTest.FakeDao` 替身零改动**。
-- 必须按 `runId` 过滤：子会话里还混着它没付钱的行（标题生成无 run id —— 12d 有意留的边界），不过滤会把每次 run 都算胖。
-- entity 的 `input_tokens` / `output_tokens` 是 **Int**，汇总显式 `.toLong()` 加宽（两测试各有一条守这个）。
+### C. Postback: why it must be written before the final state
+`SubAgentRun` is frozen once the final state is reached, and the wake-up message reads the same entry ⇒ `attachRunUsage` is called before writing the final state (timed-out / succeeded / throw exception, one in each of the three final state paths).
+- Reading = `usageLedger.recordsForConversation(child conv.id)` **Filter by `runId` again** (instead of going through the new DAO query of `run_id`) ⇒ **Zero DAO changes ⇒ `UsageCallRecorderTest.FakeDao` substitute zero changes**.
+- It must be filtered by `runId`: the sub-session is still mixed with lines that it has not paid for (the title is generated without a run id - 12d is an intentionally left boundary). If not filtered, each run will be counted as fat.
+- Entity's `input_tokens` / `output_tokens` are **Int**, and the aggregated explicit `.toLong()` is widened (each of the two tests has one to keep this).
 
-### D. 验证硬证据
-- **CI 三 run 全绿**：push `37107283538` + PR `37107291788`（sha `e036b2da`）；合并后 master push `37108064782` → `217df6b7`。
-- artifact `unit-test-report` 实核：全仓 **2206 tests / 0 failures / 0 skipped**（2190 → **+16**）；逐类确认 `OrchestrationGateTest` **9/0/0**、`RunUsageSummaryTest` **7/0/0**。
-- **本地 harness `p213/harness.py`**：真 kotlinc + JUnit4（零 stub；编 `OrchestrationGate` + `RunUsageSummary` + `OrchestrationBudget` + `UsageRecordEntity` + `UsagePurpose`）⇒ **`OK (16 tests)`**。
-- **`p213/selfcheck.py` 67/67 PASS**：红线未动（`ChatService.kt` / `GenerationLoop.kt` / `UsageRecordDao.kt` / `UsageRecordingProvider.kt` / `UsageCallRecorder.kt` / `OrchestrationBudget.kt` / `strings.xml` 全不在 touched）、有意改动断言（引擎 / 派发工具 / run / Koin）、锚点唯一、`data.usage` import 解析真实声明、无 DAO 改动 ⇒ 替身零改动。
-- 本卡**无 UI、无 strings**（`strings.xml` 零改动）。
+### D. Verify hard evidence
+- **CI three runs are all green**: push `37107283538` + PR `37107291788` (sha `e036b2da`); after merging, master push `37108064782` → `217df6b7`.
+- artifact `unit-test-report` verification: full warehouse **2206 tests / 0 failures / 0 skipped** (2190 → **+16**); confirm `OrchestrationGateTest` **9/0/0**, `RunUsageSummaryTest` **7/0/0** by category.
+- **Local harness `p213/harness.py`**: true kotlinc + JUnit4 (zero stub; compiled `OrchestrationGate` + `RunUsageSummary` + `OrchestrationBudget` + `UsageRecordEntity` + `UsagePurpose`) ⇒ **`OK (16 tests)`**.
+- **`p213/selfcheck.py` 67/67 PASS**: The red line is not moved (`ChatService.kt` / `GenerationLoop.kt` / `UsageRecordDao.kt` / `UsageRecordingProvider.kt` / `UsageCallRecorder.kt` / `OrchestrationBudget.kt` / `strings.xml` None touched), intentionally changed assertions (engine/dispatch/run/Koin), unique anchors, `data.usage` import parses real declarations, no DAO changes ⇒ zero changes to the double.
+- This card has **no UI and no strings** (zero changes to `strings.xml`).
 
-### E. 新坑 / 手法
-- ★★ **补丁器的「已打过」守卫会命中自己刚插入的文本**：TIMED_OUT 那处插入 `attachRunUsage(runId, conv.id.toString())` 之后，SUCCEEDED 那处的 `already_marker="attachRunUsage"` **立刻变真** ⇒ 该条 edit 直接 ABORT。教训：**守卫标记要取「只有重放才会出现」的整段**，或干脆只靠「锚点唯一 + 该锚点只在未打补丁状态出现」。本次＝删掉那个 marker。
-- ★ **半打状态必须清干净再重放**：重放前 `git checkout -- . && git clean -fdq` 回干净 master（`git clean -fd` 不含 `-x`，不会碰 build 目录）。
-- ★ 沿用：**stage 是唯一真相源**（改 `patch.py` 后必须重 `put.sh` 再重放）；`curl -sSL` 剥 Authorization；stdlib json。
-- 标准重放六步：① 本地改 stage → ② `put.sh` → ③ VPS `git checkout -- . && git clean -fdq` → ④ `patch.py` → ⑤ harness + selfcheck → ⑥ push / PR / CI / squash。
+### E. New pits/techniques
+- ★★ **The "patched" guard of the patcher will hit the text you just inserted**: After inserting `attachRunUsage(runId, conv.id.toString())` at TIMED_OUT, the `already_marker="attachRunUsage"` at SUCCEEDED **immediately becomes true** ⇒ This edit is directly ABORTed. Lesson: **The guard mark should be the entire segment of "will only appear in replay"**, or simply rely on "unique anchor point + this anchor point will only appear in the unpatched state". This time = delete that marker.
+- ★ **Half dozen states must be cleaned before replaying**: Before replaying, `git checkout -- . && git clean -fdq` returns to clean master (`git clean -fd` does not contain `-x` and will not touch the build directory).
+- ★ Inherited: **stage is the only source of truth** (you must replay `put.sh` after changing `patch.py` and then replay); `curl -sSL` strips Authorization; stdlib json.
+- Six steps of standard replay: ① Local change stage → ② `put.sh` → ③ VPS `git checkout -- . && git clean -fdq` → ④ `patch.py` → ⑤ harness + selfcheck → ⑥ push / PR / CI / squash.
 
-**PHASE2 十张卡（P2-11 拆 4 子卡 + P2-01/02/04/05/06 拆 3 子卡 + P2-07/08/12 拆 4 子卡 + P2-13）全部收口。** 遗留仅 P2-10（可选，递归卫放宽）与一期 T-03 假代理复测尾巴（待真实链式需求）。
+**PHASE2 Ten cards (P2-11 with 4 subcards removed + P2-01/02/04/05/06 with 3 subcards removed + P2-07/08/12 with 4 subcards removed + P2-13) are all closed. ** Only P2-10 (optional, recursive guard relaxation) and the first phase T-03 fake agent retest tail (pending real chain requirements) are left.
 
 ---
 
-## P2-14 完成记录（2026-10-03，PR #35 / squash `f518a65d`，**CI 三 run 全绿**）
+## P2-14 completed record (2026-10-03, PR #35 / squash `f518a65d`, **CI three runs all green**)
 
-清扫 §9 的**四个代码侧条目**；装机实测类（§9.1）与一期 T-03 假代理复测不在本卡内。
+Clean the **four code-side entries** in §9; the actual installation test category (§9.1) and the first-phase T-03 fake agent retest are not included in this card.
 
-### A. 四子卡
+### A. Four sub-cards
 
-| 子卡 | 条目 | 改动 |
+| Daughter card | entry | change |
 |---|---|---|
-| **14a** | §9.3 #10 | `SubAgentEngine.dispatch` 装 `executionJob.invokeOnCompletion` 兜底；`markTerminal` 拆出非挂起 `markTerminalInRegistry` + `SubAgentStatus.toLedgerStatus()` |
-| **14b** | §9.4 #8 | 两个编码器移到新纯文件 `subagent/SubAgentRunEncoder.kt`；`encodeRuns(List<SubAgentRun>)` 补 `tokens_in` / `tokens_out` / `calls`；`SubAgentTools` 删掉编码器与已无用的 `addJsonObject` import |
-| **14c** | §9.2 #9 | `checkOrchestrationBudget` 把 `parentChatId == null` 的早返回**移到预算解析之后**，命中即 `Log.w` 后放行 |
-| **14d** | §9.4 #11 | `OrchestrationTree` 增 `budget`（助手级上限，工厂入参 `budgetOfConversation`）+ `hasBudget` / `remaining` / `budgetExceeded`；`StatsVM` 供上限；`StatsPage` 编排树卡片渲染页脚；新增 3 语言字符串 `stats_page_orchestration_budget` |
+| **14a** | §9.3 #10 | `SubAgentEngine.dispatch` installs `executionJob.invokeOnCompletion`; `markTerminal` removes non-hanging `markTerminalInRegistry` + `SubAgentStatus.toLedgerStatus()` |
+| **14b** | §9.4 #8 | Moved two encoders to new plain file `subagent/SubAgentRunEncoder.kt`; `encodeRuns(List<SubAgentRun>)` added `tokens_in` / `tokens_out` / `calls`; `SubAgentTools` deleted the encoder and the useless `addJsonObject` import |
+| **14c** | §9.2 #9 | `checkOrchestrationBudget` moves the early return of `parentChatId == null` to after budget parsing**, and releases it after hitting `Log.w` |
+| **14d** | §9.4 #11 | `OrchestrationTree` adds `budget` (assistant level upper limit, factory input parameter `budgetOfConversation`) + `hasBudget` / `remaining` / `budgetExceeded`; `StatsVM` provides upper limit; `StatsPage` orchestration tree card rendering footer; adds 3 new language strings `stats_page_orchestration_budget` |
 
-### B. 改动面（11 文件，+426 −55）
+### B. Changes (11 files, +426 −55)
 
-- 新：`subagent/SubAgentRunEncoder.kt`（71）、`test/.../SubAgentRunEncoderListTest.kt`（87，5 例）、`test/.../OrchestrationTreeBudgetTest.kt`（121，6 例）
-- 改：`SubAgentEngine.kt`（+89）、`SubAgentTools.kt`（−39）、`OrchestrationTree.kt`（+31）、`StatsPage.kt`（+20）、`StatsVM.kt`（+20）、三份 `strings.xml`（各 +1）
-- **不碰**：`OrchestrationBudget.kt`（只调用、不改）、`SubAgentRegistry.kt`、`SubAgentRun.kt`、`AppModule.kt`、所有账本 / DAO 红线文件。
+- New: `subagent/SubAgentRunEncoder.kt` (71), `test/.../SubAgentRunEncoderListTest.kt` (87, 5 cases), `test/.../OrchestrationTreeBudgetTest.kt` (121, 6 cases)
+- Changed: `SubAgentEngine.kt` (+89), `SubAgentTools.kt` (−39), `OrchestrationTree.kt` (+31), `StatsPage.kt` (+20), `StatsVM.kt` (+20), three copies of `strings.xml` (+1 each)
+- **Do not touch**: `OrchestrationBudget.kt` (only called, not changed), `SubAgentRegistry.kt`, `SubAgentRun.kt`, `AppModule.kt`, all ledger/DAO red line files.
 
-### C. 三个口径决定
+### C. Determined by three calibers
 
-1. **14a 落在 `invokeOnCompletion` 而不是 `executeRun` 的 finally**：§9.3 原建议是给 `executeRun` 加兜底，但「协程尚未启动即被取消」时 `executeRun` 的函数体根本不执行、finally 也不跑 —— 只有完成回调能覆盖这一格，且它同时覆盖 try 之前的挂起点。
-2. **14a 只在非终态时写**：`markTerminal` 是无条件覆盖，成功 / 失败 / 超时早已写好的终态不能被兜底降级 ⇒ 先读 `registry.get(runId)?.status` 再决定。registry 翻转同步（`StateFlow.update`），只有账本镜像需要 `appScope.launch`。
-3. **14c 选「记日志」而非「拒绝」**：无会话根 ⇒ 没有可求和的编排根，拒绝会把「缺锚点」变成该路径全新的失败模式；放行 + warn 既保持零影响又留下痕迹。今天 `dispatch` 唯一调用方是 `subagent_dispatch`（总带 chat id），实际影响仍为零。
+1. **14a falls in `invokeOnCompletion` instead of `executeRun`'s finally**: §9.3 The original suggestion was to add some protection to `executeRun`, but when "the coroutine is canceled before it is started", the function body of `executeRun` is not executed at all, and finally does not run - only the completion callback can cover this grid, and it also covers the suspension point before try.
+2. **14a is only written in non-final states**: `markTerminal` is unconditionally overwritten, and the final states of success/failure/timeout that have already been written cannot be downgraded. ⇒ Read `registry.get(runId)?.status` first and then decide. Registry rollover synchronization (`StateFlow.update`), only ledger image requires `appScope.launch`.
+3. **14c Select "Log" instead of "Reject"**: No session root ⇒ There is no orchestration root to summize. Rejection will turn "missing anchor point" into a new failure mode for the path; release + warn both maintains zero impact and leaves traces. Today the only caller of `dispatch` is `subagent_dispatch` (always with chat id), the actual impact is still zero.
 
-### D. 验证硬证据
+### D. Verify hard evidence
 
-- push `37110355416` / PR `37110360533` / master `37111117701`，**三 run 全绿**。
-- artifact 实核：**2217 tests / 0 failures / 0 skipped**（2206 → +11）。
-- 本地 harness：`OK (33 tests)`（含既有 `OrchestrationTreeTest` 18 例 + `SubAgentToolsEncodeRunTest` 4 例回归）。
-- `selfcheck.py` 67/67。
+- push `37110355416` / PR `37110360533` / master `37111117701`, **Three runs are all green**.
+- artifact core: **2217 tests / 0 failures / 0 skipped** (2206 → +11).
+- Local harness: `OK (33 tests)` (including 18 cases of existing `OrchestrationTreeTest` + 4 cases of regression of `SubAgentToolsEncodeRunTest`).
+- `selfcheck.py` 67/67.
 
-### E. 新坑 / 手法
+### E. New pits/techniques
 
-1. ★ **补丁器的 `already_marker` 遇到「删除类」编辑必炸**：把要删掉的原文当 already_marker，首跑就命中自己（P2-13 那条坑的镜像面）。删除类编辑改用 **anchor 计数**兜底（改完 anchor 归零 ⇒ 重放自然 ABORT）；只有「新增文本」才配 already_marker。
-2. ★ **「插在既有行之后」的编辑必须带 already_marker**：字符串这类锚点插入后锚点仍在的编辑，不带守卫会重放成两行。
-3. **harness 要编 `SubAgentRun.kt` 就得有 T-04 的 `SubAgentContextDigest`**：该文件拖入 `me.rerere.ai.ui`（Compose），与卡无关 ⇒ 用 5 行哨兵对象（同 `MAX_TURNS = 10`）保住纯逻辑可测，是全卡唯一 stub。
-
----
-
-## P2-15 完成记录（2026-10-03，PR #36 / squash `e394e221`，**CI 双 run 全绿**）
-
-**性质**＝§9.2 #7（第二条）收口，非新功能卡。**改动面 4 文件 / +121 −15**（1 新文件）。CI：push `37113278363` + PR `37113286116` 双 run 全绿；**2223 tests / 0 failures / 0 skipped**（2217 → +6）；本地 harness **OK (15 tests)**；selfcheck **43/43**。**当前 master＝`e394e221`**。
-
-### A. 缺口与口径
-父能看到**已花**（P2-13 的 `tokens_in` / `tokens_out` / `calls`）与**上限**（P2-14d 的统计页），但**看不到剩余** ⇒ 只能撞墙后从拒绝原因读到，无法提前自我节流。
-
-口径：`remaining = 上限 − 派发时刻已花`（`OrchestrationBudget.remaining`，钳 0）；**本次 run 尚未计入**（它还没跑、成本未知）——与闸门 pre-flight 契约（D8）一致，故「模型读到的数」＝「下次判定用的数」。
-
-### B. 为什么把闸门的读带出来，而不新读一次
-`checkOrchestrationBudget` 为判定**本就**读过「上限 + 已花」。改返回值 `Reject?` → `BudgetGate(refusal, remaining)`，**判定一字未改**（同一 `OrchestrationGate.decide` / 同一拒绝信封 / 同一 no-root warn / 同一短路由）。`DispatchResult.Ok` 增 `budgetRemaining: Long? = null`（默认 null ⇒ 既有构造点语义不变）；`encodeRun` 增同名可选参数，**仅当有上限时**才 `put("budget_remaining", …)`。
-
-### C. 刻意不做
-① 拒绝信封不加（remaining 恒 0，detail 已说明超了多少）；② `subagent_get` / `subagent_list` 不加（registry 不带上限，无剩余可报）。
-
-### D. 验证硬证据
-- 本地 harness：新 `SubAgentRunEncoderBudgetTest` 6 例（「无上限 ⇒ 键不存在」红线断言 / 「0 照常上报」/「不打乱 run 自身计数」/「encodeRuns 永不带」）。
-- selfcheck 43/43：判定语句未变 + 两处 Ok 都带 remaining + 三处 allow-and-forget 返回空 gate + `subagent_get` 仍调无参编码器 + 十个红线文件未动。
-- CI artifact：`testDebugUnitTest` **2223 / 0 / 0**，新类 6/0/0。
-
-### E. 新坑 / 手法
-1. **锚点唯一 ≠ 未打过**（P2-06c 老坑的复现面）：`BudgetGate` 的注释块插在 `sealed class DispatchResult {` 之前，该 anchor 重放仍存在 ⇒ 必须带 `already_marker='private data class BudgetGate('`；而「替换型」编辑（签名、`return null` → `return BudgetGate(null, null)`）天然由「锚点消失」守卫。
-2. **`Ok(...)` 两处构造点同形**（后台 / 前台各一）⇒ 锚点必须带上下文（前者带注释行，后者带 `}\n    }`）才能各自唯一。
+1. ★ **The `already_marker` of the patcher will explode when encountering the "deleted class" editor**: treat the original text to be deleted as already_marker, and hit itself on the first run (the mirror of the pit in P2-13). Delete type editing and use **anchor counting** instead (reset anchor to zero after changing it ⇒ replay natural ABORT); only "new text" is equipped with already_marker.
+2. ★ **"Insert after existing line" editing must have already_marker**: If the anchor point of a string is still inserted after the anchor point is inserted, it will be replayed into two lines without guards.
+3. **harness To compile `SubAgentRun.kt`, you must have T-04’s `SubAgentContextDigest`**: Drag this file into `me.rerere.ai.ui` (Compose), which has nothing to do with the card. ⇒ Use 5 lines of sentinel objects (same as `MAX_TURNS = 10`) to keep pure logic testable, and it is the only stub in the whole card.
 
 ---
 
-## P2-26 完成记录（2026-10-04，PR #47 / squash `e45e383c`，**CI 双 run 全绿**）
+## P2-15 completed record (2026-10-03, PR #36 / squash `e394e221`, **CI double run all green**)
 
-**性质**＝D6 剩余部分收口（不改 SQL / DAO）。**改动面 8 文件 / +121 −8**。CI：push `37144065910` + PR `37144070287` 双 run 全绿；**2245 tests / 0 failures / 0 skipped**；本地 harness **OK (35 tests)**；selfcheck **12/12**。
+**Nature** = §9.2 #7 (Article 2) closed, not a new function card. **Changed side 4 files / +121 −15** (1 new file). CI: push `37113278363` + PR `37113286116` double run all green; **2223 tests / 0 failures / 0 skipped** (2217 → +6); local harness **OK (15 tests)**; selfcheck **43/43**. **Current master=`e394e221`**.
 
-### A. 缺口
-`ACCEPT-FIX.md` 明载：P2-19 只给**消息页 footer** 补了 tok/s，统计页四个维度卡（按日 / 按用途 / 按模型 / 按助手）**没做**，因为 `UsageStatBucket` 不聚合延迟。账本 `usage_records.latency_ms` 早已入库 ⇒ 只缺聚合。
+### A. Notch and caliber
+The parent can see **spent** (`tokens_in` / `tokens_out` / `calls` of P2-13) and **upper limit** (statistics page of P2-14d), but **cannot see the remaining** ⇒ It can only read from the rejection reason after hitting the wall, and cannot self-throttle in advance.
 
-### B. 交付
-`UsageStatBucket` 增 `measuredOutputTokens` / `generationMs`（**无默认值**，逼编译器点名所有构造点）+ 计算属性 `tokensPerSecond: Double?`；`UsageStatsFactory.Acc` 只对**上报了延迟**的行同时累加两项；`UsagePurposeGroups.sum` 合并分组时两项各自求和（组速率＝组总输出 / 组总时长，不是各行速率的平均）；`LedgerStatsView.EMPTY` 补 0；`StatsPage.LedgerBucketRow` 展示 + `formatRate`（一位小数）；三语 `stats_page_ledger_tok_per_sec`。
+Caliber: `remaining = upper limit − distribution time has been spent` (`OrchestrationBudget.remaining`, clamp 0); **This run has not yet been counted** (it has not run yet, the cost is unknown) - consistent with the gate pre-flight contract (D8), so "the number read by the model" = "the number used for the next determination".
 
-### C. 口径（与 P2-19 一致）
-分子＝上报了延迟的行的 `output_tokens` 之和，分母＝同批行 `latency_ms` 之和 ⇒ 未上报的调用**分子分母都不参与**（不虚高也不稀释）；无人上报 ⇒ `null`（不显示），上报但总和为 0 ⇒ 同样 `null`（防除零）。**绝不编造 0**。
+### B. Why did you bring out the reading of Gate instead of reading it again?
+`checkOrchestrationBudget` is used to determine that **this has** been read "upper limit + spent". Change the return value `Reject?` → `BudgetGate(refusal, remaining)`, **determination word has not changed** (same `OrchestrationGate.decide` / same reject envelope / same no-root warn / same short route). `DispatchResult.Ok` adds `budgetRemaining: Long? = null` (default null ⇒ existing construction point semantics unchanged); `encodeRun` adds an optional parameter with the same name, **only when there is an upper limit** `put("budget_remaining", …)`.
 
-### D. 新坑 / 手法
-1. **无默认值字段当「编译器 checklist」**：给 data class 新增**无默认值**的 `val`，Kotlin 会报出所有构造点（本例 4 处），比 grep 可靠。
-2. ★ **`put.sh` 上传的脚本里 grep 的是 VPS 侧 `/opt/mcp-gw/env`** —— 在**本地**工作区直接跑 `python3 p226/check_ci.py` 会因 token 为空而 `KeyError: workflow_runs`；CI 脚本一律经 `/workspace/vps.sh` 在 VPS 上执行。
+### C. Deliberately not doing it
+① Do not add to the rejected envelope (remaining is always 0, the detail has explained how much is exceeded); ② Do not add to `subagent_get` / `subagent_list` (the registry has no upper limit, and there is no remaining to report).
 
----
+### D. Verify hard evidence
+- Local harness: New `SubAgentRunEncoderBudgetTest` 6 examples ("No upper limit ⇒ key does not exist" red line assertion / "0 reported as usual" / "Do not disturb run's own count" / "encodeRuns never carried").
+- selfcheck 43/43: The judgment statement has not changed + two Oks contain remaining + three allow-and-forget return empty gate + `subagent_get` still adjusts the parameterless encoder + ten redline files remain unchanged.
+- CI artifact: `testDebugUnitTest` **2223/0/0**, new class 6/0/0.
 
-## P2-27 完成记录（2026-10-04，PR #48 / squash `100f226e`，**CI 双 run 全绿**）
-
-**性质**＝D3 收口（用户拍板：范围 **B**＝入口+传输+子智能体；门控 **A**＝扩展 `Modality`，不加布尔字段）。**改动面 18 文件 / +514 −8**（2 新文件）。CI：push `37145532436` + PR `37145539595` 双 run 全绿；**2260 tests / 0 failures / 0 skipped**；本地 harness **OK (10 tests)**；selfcheck **20/20**。
-
-### A. 根因（两层，缺一不可）
-1. `FilesPicker` 把音视频按钮硬门控在 `provider is ProviderSetting.Google` ⇒ DeepSeek/DashScope 用户**看不到按钮**。
-2. OpenAI 兼容通道 `ChatCompletionsAPI.addNonAssistantMessage` 的 `when(part)` 只有 Text/Image，其余 `else -> {}` **静默丢弃**；`isOnlyTextPart()` 又只把 Text+Image 计入「要发的 part」⇒ `[Audio, Text]` 塌缩成纯文本。**只有 `GoogleProvider` 会序列化 Video/Audio。**
-
-### B. 交付
-- **枚举**：`Modality` 增 `AUDIO` / `VIDEO`（穷尽 `when` 仅 4 处，两文件，全部同步）。
-- **入口**：picker 门控＝`provider is Google || Modality.X in currentModel.inputModalities`；`FilesManager.getFileSize` + picker 超限 toast（视频 100MB / 音频 20MB，**工程经验值非服务端上限**，注释已写明）。
-- **传输**：新纯文件 `ai/.../openai/OpenAIMultimodalParts.kt`（`input_audio{data,format}` / `video_url{url}` + 占位常量）；字节编码仍留在 `FileEncoder`，以 `encode: () -> String?` 注入 ⇒ **模型不支持时一次盘都不读**，且块形状可无设备单测。
-- **子智能体**：`SubAgentRequest.attachParentMedia` ← `subagent_dispatch` 的 `attach_media`；`SubAgentContextDigest.mediaPartsFrom()` 取**最新一条 user 消息**的 Audio/Video；`SubAgentEngine.withParentMedia` best-effort 解析（失败降级为空，绝不失败派发）；首条消息＝`mediaParts + Text`；`encodeRun` 仅在 `>0` 时出 `media_parts`。
-- **测试**：`OpenAIMultimodalPartsTest` 10 例（CI 跑）+ `SubAgentContextDigestTest` +5 例。
-
-### C. 刻意不做
-- **图片不进子智能体**（`turnsFrom` 的 only-text-by-construction 不变）。
-- **OpenAI Responses API**（`ResponseAPI.kt`）不加音视频 —— 用户 dashscope 走 ChatCompletions（已知缺口：ResponseAPI 的 `addUserItems` 只 filter Text|Image，整条只有音视频的 user 消息会被丢，已在 PR 说明里记录）。
-- **Claude / Google 不动**；`ModelRegistry` 的 `input()/output()` 仍只产 TEXT/IMAGE（新模态由编辑器手工勾选）。
-
-### D. 新坑 / 手法
-1. ★ **逐字相同的 `when` 分支要靠「函数尾部」区分**：`addAssistantMessageJson` 与 `addNonAssistantMessage` 各有一份**一字不差**的 Image 分支（含缩进）。锚点必须一直带到 `})\n    }`（前者后面是 `// tool_calls`）才唯一 —— 只带 `else -> {}` 会撞两处。
-2. ★ **「读文件动作」要有断言证明它没发生**：占位路径必须**先判模态再调 `encode`**，测试用 `var read = false` 的 lambda 断言「不支持的模型一次都没读盘」。
-3. **枚举加值的穷尽 `when` 清单要开工前 grep**：`grep -rn "Modality" --include=*.kt . | grep -v "/build/"` 一次列全（本例恰好只有 2 文件 4 处，且都在 app 模块）。
-4. **`--check` 干跑模式**：把 patch.py 改成「先验全部锚点唯一、再落刀」，33 条锚点一次过，避免半打状态来回 `git checkout`。
+### E. New pits/techniques
+1. **The anchor point is unique ≠ Not hit** (P2-06c reappearance of the old pit): The comment block of `BudgetGate` is inserted before `sealed class DispatchResult {`, the anchor replay still exists ⇒ must have `already_marker='private data class BudgetGate('`; and "replacement" editing (signature, `return null` → `return BudgetGate(null, null)`) is naturally guarded by "anchor disappearance".
+2. **`Ok(...)` Two construction points are of the same shape** (one for backend and one foreground) ⇒ The anchor points must have context (the former has a comment line, the latter has `}\n }`) to be unique.
 
 ---
 
-## P2-28 完成记录（2026-10-04，PR #49 / squash `664bba35`，**CI 双 run 全绿**）
+## P2-26 completed record (2026-10-04, PR #47 / squash `e45e383c`, **CI double run all green**)
 
-**性质**＝D4 **分组半**收口（i18n 半由 P2-20 完成）。**改动面 4 文件 / +97 −69**（无新文件、无新单测）。CI：push `37147889428` + PR `37147894187` 双 run 全绿；selfcheck **13/13**。
+**Property**=The remaining parts of D6 are closed (SQL/DAO is not changed). **Changed side 8 files / +121 −8**. CI: push `37144065910` + PR `37144070287` dual run all green; **2245 tests / 0 failures / 0 skipped**; local harness **OK (35 tests)**; selfcheck **12/12**.
 
-### A. 缺口
-`ACCEPT-FIX.md` 明载：P2-20 只补了四组能力开关的 zh / zh-rTW 串，**「归入高级 / 实验功能分组」未做** —— `AssistantBasicPage.kt` 是**无分组头的扁平 `FormItem` 列表**，四个协议级开关（模型自压缩 / 渐进 MCP 目录 / 子智能体上下文引用 / 冻结子智能体工具面）和温度、工具结果预算等普通设置挤在同一张大卡里。
+### A. Gap
+`ACCEPT-FIX.md` clearly states: P2-19 only adds tok/s to the **message page footer**, and the four dimension cards of the statistics page (by day/by use/by model/by assistant) are not done** because `UsageStatBucket` does not aggregate delays. The ledger `usage_records.latency_ms` has already been stored in the database ⇒ only aggregation is missing.
 
-### B. 交付（用户拍板 A：页内拆独立卡）
-四个开关（及其 3 个内部 `HorizontalDivider`）**逐字**从大卡移出，放进一张新卡：卡首为标题 **「高级 / 实验功能」** + 副标题 **「协议级 / 实验性开关，默认全部关闭…」**（风险提示 + off-by-default 标注），紧跟在大卡之后（背景卡之前）。开关本体零改动。新增 2 串 × 三语：`assistant_page_advanced_section` / `_desc`。
+### B. Delivery
+`UsageStatBucket` adds `measuredOutputTokens` / `generationMs` (**no default value**, forcing the compiler to name all construction points) + calculated attribute `tokensPerSecond: Double?`; `UsageStatsFactory.Acc` only accumulates two items for **reported delay** lines at the same time; `UsagePurposeGroups.sum` When merging groups, the two items are summed (group rate = total output of the group / total duration of the group, not the average of each row rate); `LedgerStatsView.EMPTY` is filled with 0; `StatsPage.LedgerBucketRow` displays + `formatRate` (one decimal place); trilingual `stats_page_ledger_tok_per_sec`.
 
-### C. 手法 / 坑
-1. ★ **「删除 + 就地重插」用同一个 Python 变量复用整段**：四开关文本 `SWITCH_BLOCK` 只写一遍，Edit1（从大卡删）= `old=SWITCH_BLOCK, new=""`，Edit2（插进新卡）= 新卡 = 标题 + `SWITCH_BLOCK`——缩进恰好一致（都是卡内 12 空格），逐字不差。
-2. ★ **`already_marker` 在「挪位」场景是必需的**：删掉再插回后，`SWITCH_BLOCK` 计数仍是 1，**重跑会误删新卡里的那份** —— 两处 Edit 都挂 `P2-28 (D4)` 标记，重跑即中止。
-3. ★ **「吃掉闭合 `}`」教训**：Edit2 的 `old` 从大卡的闭合 `}` 起（`GRADIENT_HEAD`），`new` 若不以 `}` 开头，新卡会**嵌进大卡** —— 括号仍能配平但语义错（嵌套卡）。`--check` 抓不出来（锚点唯一），**必须人眼看 diff**。修法：`ADVANCED_CARD` 首行补回 `        }`。
+### C. Caliber (same as P2-19)
+Numerator = sum of `output_tokens` of rows with reported delays, denominator = sum of `latency_ms` of rows in the same batch ⇒ Unreported calls **None of the numerator and denominator are involved** (not falsely high or diluted); no one reports ⇒ `null` (not displayed), reported but the sum is 0 ⇒ Same `null` (prevent division by zero). **Never making this up 0**.
 
----
-
-## P2-29 完成记录（2026-10-04，PR #50 / squash `695778a3`，**CI 双 run 全绿**）
-
-**性质**＝D5 **残留**收口。**改动面 1 文件 / +21 −4**（无新文件、无新单测）。CI：push `37148688416` + PR `37148690107` 双 run 全绿；selfcheck **8/8**。
-
-### A. 缺口
-P2-22（#43）把安装类工具改为「放行 + 产物默认 disabled」（`mcp_add` 默认 `enabled=false`、`skill_install_*` 不再自动启用），PR 里明载残留：**`mcp_update` 省略 `enabled` 仍默认 `true`** —— 编辑一个已禁用的服务器会把它**静默重新启用**，正是 D5 要消除的「未获用户同意就让产物 live」。
-
-### B. 交付（用户拍板 A：保留原状态）
-「更新 ≠ 安装」：`mcp_update` 的 `enabled` **改到读到 `old` 之后再解析**，省略时默认 **`old.commonOptions.enable`**（保留当前状态），显式值仍优先。顺带修正 P2-22 漏改的文档：`mcp_add` 的 prose 与 schema 仍写 *default true* → 改 *default false*；`mcp_update` 的 `enabled` 参数原本**连描述都没有** → 补上「省略即保留当前状态」。
-
-### C. 手法 / 坑
-1. ★ **默认值要读「已存在实体」时，求值顺序必须下移**：原 `enabled` 在 `old` 之前算，改成 `?: old.commonOptions.enable` 前必须先 `val old = all.firstOrNull{…} ?: return errEnv(...)`。锚点把整段（`rawName…rawUrl…enabled…headers…timeout…all…old`）一起替换，保证唯一。
-2. **字段名是 `enable` 不是 `enabled`**：`McpCommonOptions.enable`（`buildConfig(enabled=…)` 落成 `enable=enabled`）—— 别按参数名想字段名。
-3. **文档债也是债**：P2-22 改了行为没改「Defaults to true」文案，模型读到的工具说明与实际相反 ⇒ 同批修掉（prose + schema 两处）。
+### D. New pit/technique
+1. **Fields with no default value are used as "compiler checklist"**: Add `val` with **no default value** to the data class. Kotlin will report all construction points (4 in this example), which is more reliable than grep.
+2. ★ The uploaded script of **`put.sh` greps the VPS side `/opt/mcp-gw/env`** - running `python3 p226/check_ci.py` directly in the **local** workspace will cause `KeyError: workflow_runs` because the token is empty; CI scripts are always executed on the VPS through `/workspace/vps.sh`.
 
 ---
 
-## 9. 遗留清单（二期收口复核，2026-10-03）
+## P2-27 completed record (2026-10-04, PR #48 / squash `100f226e`, **CI double run all green**)
 
-> 复核方式：GitHub API 实查 **36 个 PR 全部 `merged`**（0 open PR / 0 open issue）+ master **`e394e221`**（P2-15 后）的 CI 双 run 全绿 + §8 表与各卡完成记录逐条对齐。以下为核对出的缺口。
+**Property**=D3 closing (user decision: Scope **B**=entry+transmission+sub-agent; gate control **A**=extended `Modality`, no Boolean field). **Changed side 18 files / +514 −8** (2 new files). CI: push `37145532436` + PR `37145539595` double run all green; **2260 tests / 0 failures / 0 skipped**; local harness **OK (10 tests)**; selfcheck **20/20**.
+
+### A. Root cause (two levels, one is indispensable)
+1. `FilesPicker` hard gates audio and video buttons in `provider is ProviderSetting.Google` ⇒ DeepSeek/DashScope users **cannot see the buttons**.
+2. The `when(part)` of the OpenAI compatible channel `ChatCompletionsAPI.addNonAssistantMessage` only has Text/Image, and the rest `else -> {}` is **silently discarded**; `isOnlyTextPart()` only counts Text+Image as the "part to be sent" ⇒ `[Audio, Text]` is collapsed into plain text. **Only `GoogleProvider` will serialize Video/Audio. **
+
+### B. Delivery
+- **Enumeration**: `Modality` adds `AUDIO` / `VIDEO` (exhaustive `when` only 4 places, two files, all synchronized).
+- **Entry**: picker gate control = `provider is Google || Modality.
+- **Transfer**: New pure file `ai/.../openai/OpenAIMultimodalParts.kt` (`input_audio{data,format}` / `video_url{url}` + placeholder constant); byte encoding remains in `FileEncoder`, injected with `encode: () -> String?` ⇒ **Not read once when the model is not supported**, and the block shape can be tested without device.
+- 
+- **Tests**: `OpenAIMultimodalPartsTest` 10 examples (CI run) + `SubAgentContextDigestTest` + 5 examples.
+
+### C. Deliberately not doing it
+- 
+- **OpenAI Responses API** (`ResponseAPI.kt`) does not add audio and video - user dashscope uses ChatCompletions (known gap: `addUserItems` of ResponseAPI only filters Text|Image, and the entire user message with only audio and video will be lost, which has been recorded in the PR description).
+- **Claude / Google not moving**; `ModelRegistry`’s `input()/output()` still only produces TEXT/IMAGE (new modal is manually selected by the editor).
+
+### D. New pit/technique
+1. ★ **Word-for-word identical `when` branches must be distinguished by the "function tail"**: `addAssistantMessageJson` and `addNonAssistantMessage` each have a **word-for-word** Image branch (including indentation). The anchor point must be brought all the way to `})\n }` (the former is followed by `// tool_calls`) to be unique - just bringing `else -> {}` will hit two places.
+2. ★ **The "read file action" must have an assertion to prove that it did not happen**: the placeholder path must **determine the mode first and then call `encode`**. The test uses lambda with `var read = false` to assert that "the unsupported model has not read the disk once."
+3. **Exhaustion of enumeration added values ​​`when` list must be grep** before starting work: `grep -rn "Modality" --include=*.kt . | grep -v "/build/"` List all at once (in this example, there are only 2 files and 4 places, and they are all in the app module).
+4. **`--check` dry running mode**: Change patch.py ​​to "prefer all anchor points are unique before dropping the knife". 33 anchor points can be passed through at once to avoid half a dozen states of going back and forth with `git checkout`.
+
+---
+
+## P2-28 completed record (2026-10-04, PR #49 / squash `664bba35`, **CI double run all green**)
+
+**Property**=D4 **Group half** closing (i18n half is completed by P2-20). **Changed side 4 files / +97 −69** (no new files, no new single tests). CI: push `37147889428` + PR `37147894187` double run all green; selfcheck **13/13**.
+
+### A. Gap
+`ACCEPT-FIX.md` is clearly stated: P2-20 only adds the zh / zh-rTW strings of four groups of capability switches, **"grouping into advanced/experimental function groups" is not done** - `AssistantBasicPage.kt` is a **flat `FormItem` list** without group headers**, four protocol-level switches (model self-compression/progressive MCP directory/sub-agent context reference/ Freeze the subagent tool surface) and common settings like temperature, tool result budget, etc. are squeezed into the same big card.
+
+### B. Delivery (User decision A: Separate card removed within the page)
+The four switches (and their 3 internal `HorizontalDividers`) are **literally** moved out of the big card and put into a new card: the card starts with the title **"Advanced/Experimental Features"** + the subtitle **"Protocol Level/Experimental Switches, all off by default..."** (risk warning + off-by-default annotation), immediately after the big card (before the background card). No changes to the switch body. Added 2 strings × trilingual: `assistant_page_advanced_section` / `_desc`.
+
+### C. Technique/Trap
+1. ★ **"Delete + Re-insert in place" reuses the entire section with the same Python variable**: The four switch text `SWITCH_BLOCK` is written only once, Edit1 (delete from the big card) = `old=SWITCH_BLOCK, new=""`, Edit2 (insert new card) = new card = title + `SWITCH_BLOCK` - the indentation is exactly the same (all 12 in the card) spaces), verbatim.
+2. ★ **`already_marker` is necessary in the "shift" scenario**: after deleting and inserting again, the `SWITCH_BLOCK` count is still 1, **rerunning will delete the copy in the new card by mistake** - both Edits are marked with `P2-28 (D4)`, and the rerun will abort.
+3. ★ **"Eat the closed `}`" Lesson**: Edit2's `old` starts from the closed `}` of the big card (`GRADIENT_HEAD`). If `new` does not start with `}`, the new card will be **embedded into the big card** - the brackets can still be balanced but the semantics are wrong (nested cards). `--check` cannot be caught (the anchor point is the only one), **must be seen by human eyes**. Correction: `ADVANCED_CARD` first line added ` }`.
+
+---
+
+## P2-29 completed record (2026-10-04, PR #50 / squash `695778a3`, **CI double run all green**)
+
+**Properties**=D5 **residue** closing. **Changed 1 file / +21 −4** (no new files, no new single tests). CI: push `37148688416` + PR `37148690107` double run all green; selfcheck **8/8**.
+
+### A. Gap
+P2-22 (#43) changed the installation tools to "release + product default disabled" (`mcp_add` defaults to `enabled=false`, `skill_install_*` is no longer automatically enabled), the PR clearly states the remaining: **`mcp_update` omits `enabled` and still defaults to `true`** - editing a disabled server will **silently re-enable** it, exactly D5 "Making a product live without the user's consent" should be eliminated.
+
+### B. Delivery (user decision A: keep the original status)
+"Update ≠ Installation": `enabled` of `mcp_update` **changed to read `old` before parsing**, when omitted, the default is **`old.commonOptions.enable`** (retaining the current state), the explicit value still takes precedence. By the way, the missing document in P2-22 is corrected: the prose and schema of `mcp_add` are still written as *default true* → change *default false*; the `enabled` parameter of `mcp_update` originally **does not even have a description** → add "Omit to retain the current state".
+
+### C. Technique/Trap
+1. ★ **When the default value is to read "existing entities", the evaluation order must be moved down**: the original `enabled` is calculated before `old`, and it must be `val old = all.firstOrNull{…} ?: return errEnv(...)` before changing to `?: old.commonOptions.enable`. The anchor point replaces the entire segment (`rawName…rawUrl…enabled…headers…timeout…all…old`) together to ensure uniqueness.
+2. 
+3. **Document debt is also a debt**: P2-22 changed the behavior but did not change the "Defaults to true" copy. The tool description read by the model was contrary to the actual one ⇒ Fixed it in the same batch (prose + schema).
+
+---
+
+## 9. Remaining list (second phase closing review, 2026-10-03)
+
+> Review method: GitHub API actual inspection **36 PRs are all `merged`** (0 open PR / 0 open issue) + the CI double run of master **`e394e221`** (after P2-15) is all green + §8 table is aligned with the completion records of each card one by one. The following are the gaps that were checked.
 >
-> ★ **2026-10-04 增补**：**D4（分组半，P2-28 `664bba35`）与 D5（`mcp_update` 残留，P2-29 `695778a3`）已收口** ⇒ 至此二期验收 13 条问题里，**二期内 8 条（D1/D5/D6/D7/D8/D9/D10/D11）全清**；二期外**仅剩 D2（工作区）/ D13（备份迁移）留在产品池**（D3 已由 P2-27、D12 已由 P2-17、D4 本次收口）。当前 master＝`695778a3`，**50 PR 全 merged**。
+> ★ **2026-10-04 Supplement**: **D4 (grouped half, P2-28 `664bba35`) and D5 (`mcp_update` residual, P2-29 `695778a3`) have been closed** ⇒ Among the 13 questions in the second phase of acceptance so far, **8 in the second phase Articles (D1/D5/D6/D7/D8/D9/D10/D11) are all cleared**; outside the second phase** only D2 (workspace)/D13 (backup migration) remain in the product pool** (D3 has been closed by P2-27, D12 has been closed by P2-17, and D4 this time). Current master=`695778a3`, **50 PR are all merged**.
 >
-> ★ **2026-10-03 P2-14 清扫**：代码侧四条（#8 / #9 / #10 / #11）已收口（PR #35 / `f518a65d`）。§9.3 / §9.4 已整节清空（存档）。
+> ★ **2026-10-03 P2-14 Cleanup**: Four strips on the code side (#8 / #9 / #10 / #11) have been closed (PR #35 / `f518a65d`). §9.3 / §9.4 The entire section has been cleared (archived).
 >
-> ★ **2026-10-03 P2-15 收口**：§9.2 **#7 后半条**已收口（PR #36 / `e394e221`）—— 派发信封现含 `budget_remaining`。**剩余 = 装机实测三类**（§9.1 的 1 / 2 / 3，**已补入 P2-14 自身的 4 条验收 + P2-15 的 1 条**）**与 §9.2 现存三条口径声明（#4~#6）**。
+> ★ **2026-10-03 P2-15 closed**: §9.2 **#7 The second half** has been closed (PR #36 / `e394e221`) - Distribution envelopes now contain `budget_remaining`. **Remaining = Three categories of actual installed equipment** (1 / 2 / 3 of §9.1, **4 acceptance items of P2-14 itself + 1 item of P2-15** have been added)** and the three existing caliber statements (#4~#6) in §9.2**.
 
-### 9.1 必做（有明确验收条件，但尚未装机验证）
+### 9.1 Must do (there are clear acceptance conditions, but it has not yet been installed and verified)
 
-> ★ **逐条勾选清单**：`/workspace/rikkahub-pure/QA-PHASE2.md`（A＝二期 15 条 / B＝一期 T-03 假代理复测 3 条 / C＝§6 待决 4/5；含前置准备、取证命令与结果汇总表）。
-1. ✅ **二期整体装机实测＝2026-10-03 已跑完（通过）** —— 用户结论：「**二期功能基本实现，没有明显恶性 bug**」（A 组 15 条视为通过）。过程发现 **13 条问题**全部记录在 `QA-PHASE2.md` **§D**：**二期内 8 条均非恶性**（唯一确诊代码缺陷＝**D11** `OrchestrationTree.build` 用 `run.id` 查 `usageByRun`、键应为 `run.domainId`，1 行可修、影响面限编排树展示）；**二期外 5 条**留产品改进池。★ **未跑**：B 组（一期 T-03 假代理复测）、C 组（§6 待决 4/5）。以下为原逐条验收清单（存档）：
-   - **P2-02**：关掉一个工具 → 模型收到 `tool_not_found`；重开恢复。
-   - **P2-04**：子 agent 能用父**未启用**的本地工具；被冻结类工具（设备 UI / 逐次确认 / `subagent_*`）一律拒且信封可读。
-   - **P2-05**：专家编辑器里调色板能列本地工具目录并带 `source=LOCAL` 徽章。
-   - **P2-06**：父建一个专家 → 列表可见 → 派发成功；**杀进程重启后仍在**（含 `SubAgentProfile` 迁移）。
-   - **P2-07**：上限 / 并发设置持久化；并发钳 1..8。
-   - **P2-08**：编排期锁屏 / 切后台不中断；结束通知消失（★ 且无活跃 run 时**不起**服务）。
-   - **P2-12a**：跑一轮含工具的**流式**对话 → `usage_records` 出现 N 条（N＝实际往返数）。
-   - **P2-12b/c**：footer 的「N 次调用」与账本一致；统计页「用量账本」四维卡有数。
-   - **P2-12d**：统计页「编排树」出现父→子节点，token 按 run 汇总（不再是 0）。
-   - **P2-13**：**设小额度 → 第一次派发放行，第二次被拒，且模型能读懂 `budget_exceeded` 的原因**。
-   - **P2-14a**（★ 新增补录）：`/stop` 或 `subagent_cancel` 打断一个刚派发、尚在 PENDING 的子 run → `subagent_get` **不卡 RUNNING**，并发槽释放（registry 无残留非终态条目）。
-   - **P2-14b**（★ 新增补录）：`subagent_list` 每条含 `tokens_in` / `tokens_out` / `calls`，与 `subagent_get` 同名同值。
-   - **P2-14c**（★ 新增补录）：设了助手级预算上限但派发无会话根时 → logcat 可见 warn，行为不变（仍放行）。
-   - **P2-14d**（★ 新增补录）：统计页编排树页脚显示「已用 / 预算 / 剩余」，与账本一致（三语言均正常）。
-   - **P2-15**（★ 新增补录）：**不配预算**时派发返回体与 P2-14 逐字节一致（无 `budget_remaining` 键）；**配小额度**后派发成功返回体含 `budget_remaining`，且值 = 上限 − 该编排已花。
-2. **一期 T-03 假代理复测**（前缀缓存：把 provider base URL 指向自建代理以抓全量请求体，定位 2% 命中的机制）。真机结论（严重亏损）已在 2026-10-02 得出，缺的是机制定位。★ P2-11 的账本现已可用作同一次复测的证据源（一次复测两用）。
-3. §6 待决 4：**T-02 失败路径实测**；待决 5：**skill-tester / external-automation 两条路径实测**（按「同一咽喉点」记账）。
+> ★ **Item-by-item check list**: `/workspace/rikkalaw-pure/QA-PHASE2.md` (A = 15 items in the second phase / B = 3 T-03 fake agent retests in the first phase / C = §6 pending 4/5; including pre-preparation, evidence collection commands and result summary table).
+1. ✅ **The overall installation test of the second phase = completed (passed) on 2026-10-03** - User conclusion: "**The functions of the second phase are basically realized, and there are no obvious vicious bugs**" (15 items in Group A are considered passed). The process found **13 problems** all recorded in `QA-PHASE2.md` **§D**: **8 in the second phase are not malignant** (the only confirmed code defect =**D11** `OrchestrationTree.build` uses `run.id` to check `usageByRun`, the key should be `run.domainId`, 1 row can be repaired, affecting the area arrangement tree display); **5 outside the second period Article ** remains in the product improvement pool. ★ **Not yet run**: Group B (Phone T-03 fake agent retest), Group C (§6 pending 4/5). The following is the original item-by-item acceptance list (archived):
+   - **P2-02**: Close a tool → the model receives `tool_not_found`; reopen it to recover.
+   - **P2-04**: The child agent can use local tools that the parent **has not enabled**; frozen tools (device UI/sequential confirmation/`subagent_*`) are always rejected and the envelope is readable.
+   - **P2-05**: The palette in the expert editor can list local tool directories with the `source=LOCAL` badge.
+   - **P2-06**: Create an expert → the list is visible → dispatched successfully; **the killing process is still there after restart** (including `SubAgentProfile` migration).
+   - **P2-07**: Upper limit/concurrency setting persistence; concurrency clamp 1..8.
+   - **P2-08**: During the arrangement period, the screen will be locked/cut to the background without interruption; the end notification disappears (★ and there is no active run and the service will not be available).
+   - **P2-12a**: Run a round of **streaming** dialogue with tools → `usage_records` appears N records (N = actual number of round trips).
+   - **P2-12b/c**: The footer's "N calls" are consistent with the ledger; the "usage ledger" on the statistics page has a four-dimensional card count.
+   - **P2-12d**: The parent → child node appears in the "Arrangement Tree" of the statistics page, and the tokens are summarized by run (no longer 0).
+   - **P2-13**: **Set a small amount → The first distribution is issued, the second time is rejected, and the model can understand the reason for `budget_exceeded`**.
+   - **P2-14a** (★ New addition): `/stop` or `subagent_cancel` interrupts a sub-run that has just been dispatched and is still in PENDING → `subagent_get` **does not block RUNNING**, and the concurrent slot is released (no remaining non-final entries in the registry).
+   - **P2-14b** (★ New addition): Each entry in `subagent_list` contains `tokens_in` / `tokens_out` / `calls`, which have the same name and the same value as `subagent_get`.
+   - **P2-14c** (★ New supplementary registration): When the assistant-level budget limit is set but no session root is distributed → logcat can see warn, and the behavior remains unchanged (still allowed).
+   - **P2-14d** (★ New addition): The footer of the statistics page layout tree displays "Used/Budget/Remaining", which is consistent with the ledger (all three languages ​​are normal).
+   - **P2-15** (★ New addition): **Without budget**, the distribution return body is consistent with P2-14 byte by byte (no `budget_remaining` key); **With small amount**, the distribution return body is successfully distributed and contains `budget_remaining`, and the value = upper limit - the arrangement has been spent.
+2. **Issue T-03 fake proxy retest** (Prefix caching: a mechanism to point the provider base URL to a self-built proxy to capture the full request body and locate 2% hits). The real machine conclusion (serious loss) has been reached on 2026-10-02. What is missing is the positioning of the mechanism. ★ The ledger of P2-11 can now be used as a source of evidence for the same retest (double use for one retest).
+3. §6 Pending 4: **T-02 failed path actual test**; Pending 5: **skill-tester / external-automation two paths actual test** (according to "same choke point" accounting).
 
-### 9.2 已知口径声明（设计决定，非缺陷，需明示；#4~#6 现存，#7 已由 P2-15 收口）
-4. **预算只统计「派出去的子 agent」**，不含父自身回合的消耗（Q1=A）—— 一个 10 万 token 的父回合对预算毫无影响。
-5. **used 是会话级累计、永不重置**（受账本 90 天保留窗约束）⇒ 长寿会话会自然触顶，只能手动调高上限。若日后要「每回合重置」，需要一个新的时间锚点。
-6. **并发扇出存在 race**：N 个派发几乎同时读同一 `used` ⇒ 可以一起过闸、集体超额一截（最坏 ≈ 同时派发数 × 单次花费）。这是「拒绝只看已花费、不预测本次成本」的必然，上限＝助手并发 cap（3..8）。要收口得改成「预留额度」。
-7. **父看不到剩余额度**（口径 A 只回 `tokens_in` / `tokens_out` / `calls`，不回 `remaining`）⇒ 模型无法提前自我节流，只能撞墙后读拒绝原因。
-   → ⚠ **P2-14d 只解了一半**：统计页**给人看**已解，「父模型看不到剩余额度」仍在（那是 tool 结果信封口径，非本卡范围）。
-   → ✅ **P2-15 已收口**（2026-10-03，PR #36 / `e394e221`）：派发信封现含 `budget_remaining`（= 上限 − 派发时刻已花；无上限则不加键）。只动 `SubAgentEngine` 闸门返回值 + `SubAgentTools` 信封 + `SubAgentRunEncoder`，**未改 DAO / 闸门判定 / `OrchestrationBudget` / `OrchestrationGate`**。
-8. `subagent_list` 的 `encodeRuns` 仍**不带** token / calls（只有 `subagent_get` 的 `encodeRun` 带）。
-   → ✅ **P2-14b 已修**：列表条目补齐 `tokens_in` / `tokens_out` / `calls`，与 `subagent_get` 同名同语义（编码器移到纯文件，harness 可测）。
-9. 闸门对 `parentChatId == null` 的派发**不生效**。今天 `engine.dispatch` 只有 `subagent_dispatch` 工具一个调用方（已 grep 实证），实际影响为零；但这是**未来**调用者（工作流 / 外部自动化直接构造 `SubAgentRequest`）的坑。
-   → ✅ **P2-14c 已收口**：有上限但无会话根时记 warn 后放行（行为不变），不再静默绕过。
+### 9.2 Known caliber statement (design decision, not a defect, needs to be stated clearly; #4~#6 are existing, #7 has been closed by P2-15)
+4. **The budget only counts "sent out child agents"**, and does not include the consumption of the parent's own round (Q1=A) - a parent round of 100,000 tokens has no impact on the budget.
+5. **used is a session-level accumulation and will never be reset** (subject to the 90-day retention window of the ledger) ⇒ Long-lived sessions will naturally reach the top, and the upper limit can only be raised manually. If you want to "reset every round" in the future, you will need a new time anchor point.
+6. **Concurrency fanout exists race**: N dispatches read the same `used` almost at the same time ⇒ They can pass the gate together and collectively exceed the quota by a certain amount (worst ≈ number of simultaneous dispatches × single cost). This is the inevitable result of "refuse to only look at what has been spent and not predict this cost". The upper limit = assistant concurrency cap (3..8). To close it, you have to change it to "reserved amount".
+7. **The parent cannot see the remaining balance** (Caliber A only returns `tokens_in` / `tokens_out` / `calls`, but does not return `remaining`) ⇒ The model cannot self-throttle in advance and can only read the rejection reason after hitting the wall.
+   → ⚠ **P2-14d is only half solved**: The statistics page **shows to others** has been solved, but "the parent model cannot see the remaining balance" is still there (that is the diameter of the tool result envelope, not the scope of this card).
+   → ✅ **P2-15 closed** (2026-10-03, PR #36 / `e394e221`): Distribution envelopes now contain `budget_remaining` (= upper limit − distribution time has been spent; without upper limit, no key is added). Only move the `SubAgentEngine` gate return value + `SubAgentTools` envelope + `SubAgentRunEncoder`, ** unchanged DAO / gate decision / `OrchestrationBudget` / `OrchestrationGate`**.
+8. `subagent_list`'s `encodeRuns` still does not take tokens/calls (only `subagent_get`'s `encodeRun` does).
+   → ✅ **P2-14b Fixed**: List entries are completed `tokens_in` / `tokens_out` / `calls`, which have the same name and semantics as `subagent_get` (the encoder is moved to a pure file, and the harness is testable).
+9. Gate dispatching with `parentChatId == null` does not take effect**. Today `engine.dispatch` has only one caller of the `subagent_dispatch` tool (proven by grep), and the actual impact is zero; but this is a pitfall for **future** callers (workflow/external automation directly constructs `SubAgentRequest`).
+   → ✅ **P2-14c has been closed**: When there is an upper limit but no session root, it will be released after warning (the behavior remains unchanged), and it will no longer be silently bypassed.
 
-### 9.3 代码走查疑点 → ✅ **已全部收口**（P2-14 / `f518a65d`，存档）
-10. ★ **取消早于启动的子 run 会卡在非终态**：`executeRun` 只在 `runSubAgentBody` 的 `try/catch` 内 `markTerminal`，而 `runSubAgentBody` 在进入 try **之前**有一个挂起点（`agentRunRepo.setStatus(running)`）。若 `requestCancel`（`subagent_cancel` 工具 / 用户 `/stop` 的 `cancelAllForParent`）在协程真正开始前或在该挂起点取消，**全链路没有 `invokeOnCompletion` 兜底**（已 grep：subagent 路径无一处）⇒ registry 条目停在 PENDING/RUNNING：占住并发槽（`globalActiveCount` 把 PENDING 也算活跃）、`subagent_get` 永远显示 RUNNING；`AgentRunBootRecovery` 只救**账本行**（还得等重启），registry 那条永远不会自愈。
-    - 影响面：Phase 11 起既有，**非 P2-13 引入**；触发窗口窄（竞态），但 `/stop` 与模型主动 `subagent_cancel` 都能踩到。
-    - 建议修法：`executeRun` 加 `catch (CancellationException)` / `finally` 兜底，**仅在 run 尚未终态时**写 `CANCELLED`（`markTerminal` 是无条件覆盖，必须先读当前状态再决定写不写）。
-    - → ✅ **P2-14a 已修**（同旨，但落在 `dispatch` 的 `executionJob.invokeOnCompletion`——`executeRun` 的 `finally` 对「协程尚未启动即被取消」无效，`invokeOnCompletion` 才能覆盖该格）。
+### 9.3 Code walkthrough suspicious points → ✅ **All closed** (P2-14 / `f518a65d`, archived)
+10. ★ **Canceling a subrun that was started earlier will be stuck in a non-terminal state**: `executeRun` only `markTerminal` within the `try/catch` of `runSubAgentBody`, and `runSubAgentBody` has a suspension point (`agentRunRepo.setStatus(running)`) before entering the try **. If `requestCancel` (`cancelAllForParent` of `subagent_cancel` tool/user `/stop`) is canceled before the coroutine actually starts or at the suspension point, **There is no `invokeOnCompletion` for the entire link** (grep: subagent path nowhere) ⇒ registry entry stops at PENDING/RUNNING: Occupying the concurrency slot (`globalActiveCount` PENDING is also considered active), `subagent_get` always displays RUNNING; `AgentRunBootRecovery` only saves the **ledger row** (you have to wait for a restart), and the registry one will never heal itself.
+    - Impact area: existing since Phase 11, **not introduced in P2-13**; the trigger window is narrow (race condition), but both `/stop` and model active `subagent_cancel` can be stepped on.
+    - Suggested modification: `executeRun` adds `catch (CancellationException)` / `finally` to cover the whole situation, **only write `CANCELLED` when the run has not yet finalized** (`markTerminal` is an unconditional override, and the current status must be read first before deciding whether to write or not).
+    - → ✅ **P2-14a has been revised** (Same purpose, but falls in `executionJob.invokeOnCompletion` of `dispatch` - `finally` of `executeRun` is invalid for "the coroutine was canceled before it was started", only `invokeOnCompletion` can cover this box).
 
-### 9.4 卫生项（不阻塞）→ ✅ **已全部收口**（P2-14 / `f518a65d`，存档）
-11. `OrchestrationBudget.remaining()`（P2-07 为「账本 UI 显示剩余额度」预留）**至今无生产调用方**（已 grep：只有它自己的单测）—— P2-12c/12d 都没用它，P2-13 用的是 `overByTokens`/`refusalDetail`。要么接进统计页（顺便解掉 §9.2 第 7 条「父看不到剩余额度」），要么删掉。
-    → ✅ **P2-14d 已收口**：接进统计页编排树（`OrchestrationTree.remaining`），现已有生产调用方。
-    → ⚠ §9.2 第 7 条**当时只解了一半**：统计页给人看，「父模型看不到剩余额度」仍在（那是 tool 结果信封口径，非本卡范围）。→ ✅ **P2-15 已补上另一半**（派发信封含 `budget_remaining`）。
+### 9.4 Hygiene items (not blocked) → ✅ **All mouths have been closed** (P2-14 / `f518a65d`, archived)
+11. `OrchestrationBudget.remaining()` (P2-07 is reserved for "Ledger UI displays remaining balance") **No production caller** so far** (grep: only its own single test) - P2-12c/12d does not use it, P2-13 uses `overByTokens`/`refusalDetail`. Either connect to the statistics page (by the way, unblock §9.2 Item 7 "The parent cannot see the remaining balance"), or delete it.
+    → ✅ **P2-14d has been closed**: Connected to the statistics page orchestration tree (`OrchestrationTree.remaining`), there is now a production caller.
+    → ⚠ §9.2 Article 7 **Only half solved at the time**: When looking at the statistics page, "the parent model cannot see the remaining balance" is still there (that is the diameter of the tool result envelope, not the scope of this card). → ✅ **P2-15 has been filled with the other half** (the distribution envelope contains `budget_remaining`).

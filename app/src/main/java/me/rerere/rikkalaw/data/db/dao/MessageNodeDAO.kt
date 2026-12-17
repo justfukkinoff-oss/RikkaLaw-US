@@ -1,0 +1,100 @@
+package me.rerere.rikkalaw.data.db.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.RawQuery
+import androidx.room.Update
+import androidx.sqlite.db.SimpleSQLiteQuery
+import androidx.sqlite.db.SupportSQLiteQuery
+import me.rerere.rikkalaw.data.db.entity.MessageNodeEntity
+
+@Dao
+interface MessageNodeDAO {
+    // Use the same JSON encoding as messages, conservatively preserving URLs that appear in all branches.
+    @Query("SELECT EXISTS(SELECT 1 FROM message_node WHERE instr(messages, :encodedFileUrl) > 0)")
+    suspend fun hasFileReference(encodedFileUrl: String): Boolean
+
+    @Query("SELECT * FROM message_node WHERE conversation_id = :conversationId ORDER BY node_index ASC")
+    suspend fun getNodesOfConversation(conversationId: String): List<MessageNodeEntity>
+
+    /**
+     * Nodes holding a part whose `finishedAt` is still null, i.e. a stream that was cut off before
+     * it could close the part (a killed process). Matches on the serialized marker so the scan
+     * stays an `instr()` over the blob instead of a JSON parse of every row; the caller parses only
+     * the rows this returns. Same trick as [hasFileReference].
+     */
+    @Query("SELECT * FROM message_node WHERE instr(messages, '\"finishedAt\":null') > 0")
+    suspend fun getNodesWithOpenFinishedAt(): List<MessageNodeEntity>
+
+    @Query(
+        "SELECT * FROM message_node WHERE conversation_id = :conversationId " +
+            "ORDER BY node_index ASC LIMIT :limit OFFSET :offset"
+    )
+    suspend fun getNodesOfConversationPaged(
+        conversationId: String,
+        limit: Int,
+        offset: Int
+    ): List<MessageNodeEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(nodes: List<MessageNodeEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(node: MessageNodeEntity)
+
+    @Update
+    suspend fun update(node: MessageNodeEntity)
+
+    @Query("DELETE FROM message_node WHERE conversation_id = :conversationId")
+    suspend fun deleteByConversation(conversationId: String)
+
+    @Query("DELETE FROM message_node WHERE id = :nodeId")
+    suspend fun deleteById(nodeId: String)
+
+    // Use @RawQuery to bypass Room compile-time checks to use json_each() virtual tables
+    @RawQuery
+    suspend fun getTokenStatsRaw(query: SupportSQLiteQuery): MessageTokenStats
+
+    @RawQuery
+    suspend fun getMessageCountPerDayRaw(query: SupportSQLiteQuery): List<MessageDayCount>
+}
+
+data class MessageTokenStats(
+    val totalMessages: Int = 0,
+    val promptTokens: Long = 0,
+    val completionTokens: Long = 0,
+    val cachedTokens: Long = 0,
+)
+
+data class MessageDayCount(val day: String, val count: Int)
+
+// Validate JSON within the parameters of json_each() to avoid corrupted rows causing the entire statistical query to fail.
+// Using CASE instead of relying on the order of evaluation of WHERE conditions, invalid JSON is treated as an empty array.
+private const val VALID_MESSAGES_JSON = "CASE WHEN json_valid(mn.messages) THEN mn.messages ELSE '[]' END"
+
+// SQLite json_each() expands the messages JSON array, json_extract() extracts the Token field and aggregates it
+private val TOKEN_STATS_SQL = SimpleSQLiteQuery(
+    "SELECT COUNT(*) AS totalMessages, " +
+        "COALESCE(SUM(CAST(json_extract(j.value, '$.usage.promptTokens') AS INTEGER)), 0) AS promptTokens, " +
+        "COALESCE(SUM(CAST(json_extract(j.value, '$.usage.completionTokens') AS INTEGER)), 0) AS completionTokens, " +
+        "COALESCE(SUM(CAST(json_extract(j.value, '$.usage.cachedTokens') AS INTEGER)), 0) AS cachedTokens " +
+        "FROM message_node mn, json_each($VALID_MESSAGES_JSON) j"
+)
+
+suspend fun MessageNodeDAO.getTokenStats(): MessageTokenStats = getTokenStatsRaw(TOKEN_STATS_SQL)
+
+// Count the number of daily messages based on the createdAt field of user messages (the first 10 digits of the LocalDateTime ISO string, which is the date)
+suspend fun MessageNodeDAO.getMessageCountPerDay(startDate: String): List<MessageDayCount> =
+    getMessageCountPerDayRaw(
+        SimpleSQLiteQuery(
+            "SELECT substr(json_extract(j.value, '$.createdAt'), 1, 10) AS day, " +
+                "COUNT(*) AS count " +
+                "FROM message_node mn, json_each($VALID_MESSAGES_JSON) j " +
+                "WHERE json_extract(j.value, '$.role') = 'user' " +
+                "AND json_extract(j.value, '$.createdAt') >= ? " +
+                "GROUP BY day",
+            arrayOf(startDate)
+        )
+    )

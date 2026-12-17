@@ -14,7 +14,7 @@ import me.rerere.ai.ui.ImageAspectRatio
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
- * Volcengine Ark (火山方舟) **text-to-video** — the Doubao Seedance (豆包 Seedance) family.
+ * Volcengine Ark (Volcano Ark) **text-to-video** — the Doubao Seedance (Doubao Seedance) family.
  *
  * Ark is OpenAI-*compatible* for chat (`https://ark.cn-beijing.volces.com/api/v3`), which is exactly
  * how a user configures it in this app, but video generation is a **native** contents task API and

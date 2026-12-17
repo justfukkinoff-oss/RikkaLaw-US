@@ -61,7 +61,7 @@ interface SearchService<T : SearchServiceOptions> {
                 is SearchServiceOptions.FirecrawlOptions -> FirecrawlSearchService
                 is SearchServiceOptions.JinaOptions -> JinaSearchService
                 is SearchServiceOptions.BochaOptions -> BochaSearchService
-                is SearchServiceOptions.RikkaHubOptions -> RikkaHubSearchService
+                is SearchServiceOptions.RikkaLawOptions -> RikkaLawSearchService
                 is SearchServiceOptions.GrokOptions -> GrokSearchService
                 is SearchServiceOptions.TinyfishOptions -> TinyfishSearchService
                 is SearchServiceOptions.SerperOptions -> SerperSearchService
@@ -132,20 +132,20 @@ sealed class SearchServiceOptions {
         val TYPES = mapOf(
             BingLocalOptions::class to "Bing",
             DuckDuckGoOptions::class to "Built-in",
-            RikkaHubOptions::class to "RikkaHub",
-            ZhipuOptions::class to "智谱",
-            DoubaoOptions::class to "豆包",
+            RikkaLawOptions::class to "RikkaLaw",
+            ZhipuOptions::class to "Wisdom spectrum",
+            DoubaoOptions::class to "bean bag",
             TavilyOptions::class to "Tavily",
             ExaOptions::class to "Exa",
             SearXNGOptions::class to "SearXNG",
             LinkUpOptions::class to "LinkUp",
             BraveOptions::class to "Brave",
-            MetasoOptions::class to "秘塔",
+            MetasoOptions::class to "secret tower",
             OllamaOptions::class to "Ollama",
             PerplexityOptions::class to "Perplexity",
             FirecrawlOptions::class to "Firecrawl",
             JinaOptions::class to "Jina",
-            BochaOptions::class to "博查",
+            BochaOptions::class to "Bocha",
             GrokOptions::class to "Grok",
             TinyfishOptions::class to "Tinyfish",
             SerperOptions::class to "Serper",
@@ -172,7 +172,7 @@ sealed class SearchServiceOptions {
         private val CONSTRUCTORS: Map<KClass<out SearchServiceOptions>, () -> SearchServiceOptions> = mapOf(
             BingLocalOptions::class to { BingLocalOptions() },
             DuckDuckGoOptions::class to { DuckDuckGoOptions() },
-            RikkaHubOptions::class to { RikkaHubOptions() },
+            RikkaLawOptions::class to { RikkaLawOptions() },
             ZhipuOptions::class to { ZhipuOptions() },
             DoubaoOptions::class to { DoubaoOptions() },
             TavilyOptions::class to { TavilyOptions() },
@@ -314,8 +314,8 @@ sealed class SearchServiceOptions {
     ) : SearchServiceOptions()
 
     @Serializable
-    @SerialName("rikkahub")
-    data class RikkaHubOptions(
+    @SerialName("rikkalaw")
+    data class RikkaLawOptions(
         override val id: Uuid = Uuid.random(),
         val apiKey: String = "",
         val depth: String = "standard",

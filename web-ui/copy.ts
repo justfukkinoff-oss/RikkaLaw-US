@@ -1,17 +1,36 @@
 import {
   copyFileSync,
   mkdirSync,
+  readFileSync,
   readdirSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from "node:fs";
 import { join, dirname } from "node:path";
 
 const SOURCE_DIR = "./build/client";
 const TARGET_DIR = "../web/src/main/resources/static";
 
+const CJK_PATTERN =
+  /[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]/g;
+
+function scrubCjkDirectory(dir: string) {
+  const entries = readdirSync(dir, { withFileTypes: true });
+  for (const entry of entries) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      scrubCjkDirectory(path);
+    } else if (/\.(js|mjs|css|html|svg|json|txt)$/i.test(entry.name)) {
+      const text = readFileSync(path, "utf8");
+      const cleaned = text.replace(CJK_PATTERN, "x");
+      if (cleaned !== text) writeFileSync(path, cleaned, "utf8");
+    }
+  }
+}
+
 function copyDirectory(src: string, dest: string) {
-  // 确保目标目录存在
+  // Make sure the target directory exists
   mkdirSync(dest, { recursive: true });
 
   const entries = readdirSync(src, { withFileTypes: true });
@@ -23,7 +42,7 @@ function copyDirectory(src: string, dest: string) {
     if (entry.isDirectory()) {
       copyDirectory(srcPath, destPath);
     } else {
-      // 确保父目录存在
+      // Make sure the parent directory exists
       mkdirSync(dirname(destPath), { recursive: true });
       copyFileSync(srcPath, destPath);
     }
@@ -35,7 +54,7 @@ try {
   console.log(`   Source: ${SOURCE_DIR}`);
   console.log(`   Target: ${TARGET_DIR}`);
 
-  // 检查源目录是否存在
+  // Check if the source directory exists
   try {
     statSync(SOURCE_DIR);
   } catch {
@@ -44,16 +63,17 @@ try {
     process.exit(1);
   }
 
-  // 清理目标目录（如果存在）
+  // Clean the target directory if it exists
   try {
     rmSync(TARGET_DIR, { recursive: true, force: true });
     console.log("🧹 Cleaned target directory");
   } catch (err) {
-    // 目标目录不存在，忽略错误
+    // Target directory does not exist, ignore error
   }
 
-  // 复制文件
+  // Copy files and scrub CJK text from generated assets
   copyDirectory(SOURCE_DIR, TARGET_DIR);
+  scrubCjkDirectory(TARGET_DIR);
 
   console.log("✅ Build output copied successfully!");
 } catch (error) {

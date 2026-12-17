@@ -1,0 +1,205 @@
+package me.rerere.rikkalaw.web
+
+import android.content.Context
+import android.util.Log
+import io.ktor.server.cio.CIOApplicationEngine
+import io.ktor.server.engine.EmbeddedServer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import me.rerere.rikkalaw.AppScope
+import me.rerere.rikkalaw.data.datastore.SettingsStore
+import me.rerere.rikkalaw.data.files.FilesManager
+import me.rerere.rikkalaw.data.repository.ConversationRepository
+import me.rerere.rikkalaw.data.repository.FolderRepository
+import me.rerere.rikkalaw.service.ChatService
+import me.rerere.rikkalaw.web.startWebServer
+import java.net.ServerSocket
+
+private const val TAG = "WebServerManager"
+private const val HOST_ALL_INTERFACES = "0.0.0.0"
+private const val HOST_LOOPBACK = "127.0.0.1"
+
+data class WebServerState(
+    val isRunning: Boolean = false,
+    val isLoading: Boolean = false,
+    val port: Int = 8080,
+    val serviceName: String = DEFAULT_SERVICE_NAME,
+    val localhostOnly: Boolean = false,
+    val hostname: String? = null,
+    val address: String? = null,
+    val error: String? = null,
+    // Identifies which start() attempt produced this state. StateFlow only keeps the
+    // latest value, so a collector sharing a dispatcher with the writer can miss an
+    // intermediate emission entirely (see WebServerService.shouldStopOnError); comparing
+    // this id against the one seen at subscribe time still detects a genuinely new
+    // attempt even when that happens.
+    val startId: Long = 0
+)
+
+class WebServerManager(
+    private val context: Context,
+    private val appScope: AppScope,
+    private val chatService: ChatService,
+    private val conversationRepo: ConversationRepository,
+    private val folderRepo: FolderRepository,
+    private val settingsStore: SettingsStore,
+    private val filesManager: FilesManager
+) {
+    private var server: EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration>? = null
+    private val nsdRegistrar = NsdServiceRegistrar(context)
+
+    private val _state = MutableStateFlow(WebServerState())
+    val state: StateFlow<WebServerState> = _state.asStateFlow()
+
+    private var nextStartId = 0L
+
+    /**
+     * Serialises start / stop / restart.
+     *
+     * `stop()` used to be fire-and-forget while `restart()` called it and then `start()`
+     * synchronously: start saw `server != null` (the async stop had not cleared it yet) and
+     * returned, after which the stop landed — so every restart (new port, localhost toggle, JWT
+     * switch) left the server down for good. The same window let a start race a pending stop.
+     */
+    private val lifecycle = Mutex()
+
+    fun start(
+        port: Int = 8080,
+        serviceName: String = DEFAULT_SERVICE_NAME,
+        localhostOnly: Boolean = false
+    ) {
+        if (server != null) {
+            Log.w(TAG, "Server already running")
+            return
+        }
+
+        // Assigned synchronously (before the async body below runs) so a caller that reads
+        // state.value.startId right before calling start() gets a baseline that's guaranteed
+        // to differ from every state this attempt writes, regardless of coroutine scheduling.
+        val startId = ++nextStartId
+        appScope.launch {
+            lifecycle.withLock { startBody(port, serviceName, localhostOnly, startId) }
+        }
+    }
+
+    fun reportError(message: String) {
+        _state.value = _state.value.copy(isRunning = false, isLoading = false, error = message)
+    }
+
+    fun stop() {
+        _state.value =
+            _state.value.copy(isRunning = false, isLoading = true, hostname = null, address = null, error = null)
+        appScope.launch { lifecycle.withLock { stopBody() } }
+    }
+
+    fun restart(
+        port: Int = _state.value.port,
+        serviceName: String = _state.value.serviceName,
+        localhostOnly: Boolean = _state.value.localhostOnly
+    ) {
+        // One coroutine, one lock: the stop must COMPLETE before the start is attempted, which the
+        // old `stop(); start()` pair never guaranteed.
+        _state.value =
+            _state.value.copy(isRunning = false, isLoading = true, hostname = null, address = null, error = null)
+        val startId = ++nextStartId
+        appScope.launch {
+            lifecycle.withLock {
+                stopBody()
+                startBody(port, serviceName, localhostOnly, startId)
+            }
+        }
+    }
+
+    /** The body of [start]. Callers hold [lifecycle]. */
+    private suspend fun startBody(
+        port: Int,
+        serviceName: String,
+        localhostOnly: Boolean,
+        startId: Long,
+    ) {
+        // Bind loopback address in native mode only
+        val host = if (localhostOnly) HOST_LOOPBACK else HOST_ALL_INTERFACES
+        val baseState = WebServerState(
+            port = port,
+            serviceName = serviceName,
+            localhostOnly = localhostOnly,
+            startId = startId
+        )
+        try {
+            // Already running (a start raced a restart): do not leak a second server.
+            if (server != null) {
+                Log.w(TAG, "Server already running")
+                _state.value = baseState.copy(isRunning = true)
+                return
+            }
+            _state.value = _state.value.copy(isLoading = true, startId = startId)
+            Log.i(TAG, "Starting web server on $host:$port")
+            if (!isPortAvailable(port)) {
+                Log.w(TAG, "Port $port is already in use")
+                _state.value = baseState.copy(error = "Port $port is already in use")
+                return
+            }
+            server = startWebServer(port = port, host = host) {
+                configureWebApi(context, chatService, conversationRepo, folderRepo, settingsStore, filesManager)
+            }.start(wait = false)
+
+            _state.value = baseState.copy(isRunning = true)
+            // Register mDNS in LAN mode only
+            if (!localhostOnly) {
+                runCatching {
+                    nsdRegistrar.register(
+                        port = port,
+                        serviceName = serviceName,
+                        onRegistered = { info ->
+                            _state.value = _state.value.copy(
+                                serviceName = info.serviceName,
+                                hostname = info.hostname,
+                                address = info.address.hostAddress
+                            )
+                        }
+                    )
+                }.onFailure {
+                    Log.w(TAG, "NSD register failed", it)
+                }
+            }
+            Log.i(TAG, "Web server started successfully on $host:$port")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to start web server", e)
+            _state.value = baseState.copy(error = e.message)
+        }
+    }
+
+    /** The body of [stop]. Callers hold [lifecycle]. */
+    private suspend fun stopBody() {
+        try {
+            Log.i(TAG, "Stopping web server")
+            server?.stop(1000, 2000)
+            server = null
+            runCatching {
+                nsdRegistrar.unregister()
+            }.onFailure {
+                Log.w(TAG, "NSD unregister failed", it)
+            }
+            _state.value = _state.value.copy(isLoading = false)
+            Log.i(TAG, "Web server stopped")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to stop web server", e)
+            _state.value = _state.value.copy(isLoading = false, error = e.message)
+        }
+    }
+
+    private fun isPortAvailable(port: Int): Boolean {
+        return try {
+            ServerSocket(port).use { true }
+        } catch (e: Exception) {
+            false
+        }
+    }
+}

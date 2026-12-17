@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>RikkaHub</title>
+  <title>RikkaLaw</title>
   <link rel="stylesheet" href="/assets/app.css">
   <style>
     body {
@@ -18,7 +18,7 @@
   </style>
 </head>
 <body>
-  <!-- 会话列表 -->
+  <!-- Session list -->
   <div id="root" class="app dark" data-theme='dark'>
     <img src="logo.svg" alt="logo" width=48 height=48 />
     <p>Hello &amp; welcome &#128512; &#x1f600;</p>

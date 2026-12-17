@@ -28,7 +28,7 @@ app/google-services.json
 /release-artifacts/
 
 # Release signing keystore — never commit
-/rikkahub-release.jks
+/rikkalaw-release.jks
 
 # Local planning doc — not for the remote
 /enhance.md

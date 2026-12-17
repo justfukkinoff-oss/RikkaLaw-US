@@ -69,13 +69,13 @@ sealed class ASRProviderSetting {
     }
 
     /**
-     * 阿里云百炼「实时语音识别」WebSocket 协议 (Qwen-Audio-3.x-ASR-Flash-Streaming)。
+     * Alibaba Cloud Bailian "real-time speech recognition" WebSocket protocol (Qwen-Audio-3.x-ASR-Flash-Streaming).
      *
-     * 与基于 OpenAI-Realtime 兼容协议的 [DashScope] 不同, 该接入走百炼自定义协议:
-     * JSON 指令 (run-task / continue-task / finish-task) + 裸 PCM 二进制音频帧,
-     * 端点固定为 `.../api-ws/v1/inference`。适配 qwen-audio-3.1-asr-flash-streaming。
+     * Different from [DashScope] based on OpenAI-Realtime compatible protocol, this access adopts Bailian custom protocol:
+     * JSON instructions (run-task / continue-task / finish-task) + bare PCM binary audio frames,
+     * The endpoint is fixed to `.../api-ws/v1/inference`. Adapt qwen-audio-3.1-asr-flash-streaming.
      *
-     * 文档: https://help.aliyun.com/zh/model-studio/fun-asr-realtime-websocket-api
+     * Document: https://help.aliyun.com/zh/model-studio/fun-asr-realtime-websocket-api
      */
     @Serializable
     @SerialName("dashscope_streaming")
@@ -85,10 +85,10 @@ sealed class ASRProviderSetting {
         val apiKey: String = "",
         val websocketUrl: String = "wss://dashscope.aliyuncs.com/api-ws/v1/inference",
         val model: String = "qwen-audio-3.1-asr-flash-streaming",
-        // zh / en / ... ; 留空时不下发 language_hints, 服务端自动识别
+        // zh / en / ... ; If left blank, language_hints will not be issued, and the server will automatically recognize it.
         val language: String = "",
         val sampleRate: Int = 16000,
-        // 仅 qwen-audio-3.1-asr-flash-streaming 支持: true 保留方言, false 转写为普通话
+        // Only qwen-audio-3.1-asr-flash-streaming supports: true to retain dialects, false to transcribe into Mandarin
         val keepDialect: Boolean = false,
     ) : ASRProviderSetting() {
         override fun copyProvider(
@@ -125,15 +125,15 @@ sealed class ASRProviderSetting {
     }
 
     /**
-     * 小米 MiMo ASR (mimo-v2.5-asr)。
+     * Xiaomi MiMo ASR (mimo-v2.5-asr).
      *
-     * 与 OpenAIRealtime / DashScope / Volcengine 不同, MiMo ASR 是基于 OpenAI 兼容
-     * chat/completions 的 HTTP 一次性识别接口, 不是 WebSocket 流式接口。
-     * 客户端在录音期间按 [segmentDurationSec] 分段, 把每段 PCM 转成 WAV 后 base64
-     * 内嵌到 messages[].content[].input_audio.data 字段, POST 到
-     * {baseUrl}/chat/completions, 返回结果在 choices[0].message.content。
+     * Unlike OpenAIRealtime / DashScope / Volcengine, MiMo ASR is based on OpenAI compatible
+     * HTTP one-time identification interface for chat/completions, not WebSocket streaming interface.
+     * The client presses [segmentDurationSec] to segment during recording, converting each PCM segment into WAV and then base64
+     
+     * {baseUrl}/chat/completions, returns results in choices[0].message.content.
      *
-     * 官方文档: https://platform.xiaomimimo.com/docs/zh-CN/api/audio/Speech-Recognition
+     *Official document: https://platform.xiaomimimo.com/docs/zh-CN/api/audio/Speech-Recognition
      */
     @Serializable
     @SerialName("mimo")
@@ -143,12 +143,12 @@ sealed class ASRProviderSetting {
         val apiKey: String = "",
         val baseUrl: String = "https://api.xiaomimimo.com/v1",
         val model: String = "mimo-v2.5-asr",
-        // auto | zh | en; 留空时不下发 asr_options, 服务端默认 auto
+        // auto | zh | en; If left blank, asr_options will not be issued. The server defaults to auto.
         val language: String = "auto",
         val sampleRate: Int = 16000,
-        // 每多少秒自动 flush 一次当前缓冲区 (上传识别)。设为 0 表示禁用自动分段,
-        // 仅在用户主动 stop() 时整体上传 (注意 MiMo 单次请求 raw 上限约 7.5MB,
-        // 16kHz/16bit/mono 下约 234 秒)。
+        // Automatically flush the current buffer every few seconds (upload recognition). Set to 0 to disable automatic segmentation,
+        // It will only be uploaded as a whole when the user actively stops() (note that MiMo’s raw limit for a single request is about 7.5MB.
+        // Approximately 234 seconds at 16kHz/16bit/mono).
         val segmentDurationSec: Int = 30,
     ) : ASRProviderSetting() {
         override fun copyProvider(
@@ -163,19 +163,19 @@ sealed class ASRProviderSetting {
     }
 
     /**
-     * 阶跃星辰 Step ASR (stepaudio-2.5-asr)。
+     * Step ASR (stepaudio-2.5-asr).
      *
-     * 与 MiMo 类似也是 HTTP 一次性提交 + 分段上传, 但有两个差异:
-     * 1) 鉴权用标准 `Authorization: Bearer` 而非 `api-key` 头
-     * 2) 服务端以 SSE 流式返回 (text/event-stream), 事件类型包括
+     * Similar to MiMo, it is also HTTP one-time submission + multipart upload, but there are two differences:
+     * 1) Authentication uses standard `Authorization: Bearer` instead of `api-key` header
+     * 2) The server returns in SSE streaming format (text/event-stream), event types include
      *    transcript.text.delta / transcript.text.done / error
-     * 3) 直接接受 PCM base64, 不需要 WAV 头封装
+     * 3) Directly accept PCM base64, no WAV header encapsulation required
      *
-     * 客户端按 [segmentDurationSec] 切段, 每段 PCM base64 后 POST 到
-     * {baseUrl}/v1/audio/asr/sse, 流式接收 delta 拼到 partial transcript,
-     * done 时把完整段文本 append 到 completedTranscripts。
+     * The client presses [segmentDurationSec] to cut into segments, and POST to each segment after PCM base64
+     * {baseUrl}/v1/audio/asr/sse, streaming receives delta and spells it into partial transcript,
+     * When done, append the complete text to completedTranscripts.
      *
-     * 官方文档: https://platform.stepfun.com/docs/zh/api-reference/audio/asr-sse
+     *Official document: https://platform.stepfun.com/docs/zh/api-reference/audio/asr-sse
      */
     @Serializable
     @SerialName("step")
@@ -185,16 +185,16 @@ sealed class ASRProviderSetting {
         val apiKey: String = "",
         val baseUrl: String = "https://api.stepfun.com",
         val model: String = "stepaudio-2.5-asr",
-        // auto | zh | en; 留空时不下发 language 字段, 服务端默认 auto
+        // auto | zh | en; If left blank, the language field will not be sent. The server defaults to auto.
         val language: String = "auto",
         val sampleRate: Int = 16000,
-        // 每多少秒自动 flush 一次 (上传识别)。0 = 仅 stop() 时整体上传
+        // Automatically flush every few seconds (upload recognition). 0 = only upload as a whole when stop()
         val segmentDurationSec: Int = 30,
-        // 逆文本归一化 (Inverse Text Normalization): 把 "三百" -> "300" 等
+        // Inverse Text Normalization: "three hundred" -> "300" etc.
         val enableItn: Boolean = true,
-        // 是否返回词级时间戳 (rikkahub 当前不消费时间戳, 默认关闭节省 token)
+        // Whether to return word-level timestamps (rikkalaw currently does not consume timestamps, and is turned off by default to save tokens)
         val enableTimestamp: Boolean = false,
-        // 热词列表, 提升专有名词/术语识别准确率
+        // Hot word list to improve the accuracy of recognition of proper nouns/terms
         val hotwords: List<String> = emptyList(),
     ) : ASRProviderSetting() {
         override fun copyProvider(

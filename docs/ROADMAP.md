@@ -1,4 +1,4 @@
-# RikkaLaw-U.S. — Build Roadmap
+# RikkaLaw — Build Roadmap
 
 A mobile-first, fully on-device legal research and drafting tool for **U.S. criminal law,
 post-conviction, habeas corpus, and wrongful-conviction work**. English only. No off-device

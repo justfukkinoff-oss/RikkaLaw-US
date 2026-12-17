@@ -15,7 +15,7 @@ params	#1
 keyword	\\begin
 	{document}\n
 keyword	\\section
-	{RikkaHub}\n
+	{RikkaLaw}\n
 keyword	\\label
 	{sec:intro}\n\n
 keyword	\\greet

@@ -7,10 +7,10 @@
 ## Why another fork
 
 ```
-rikkahub/rikkahub                      the original native Android LLM chat client
-   └─ ExTV/rikkahub-agent              adds the agent layer: device tools, workflows,
+rikkalaw/rikkalaw                      the original native Android LLM chat client
+   └─ ExTV/rikkalaw-agent              adds the agent layer: device tools, workflows,
         │                              Shizuku/Termux shells, sub-agents, Telegram bot…
-        └─ wuyhong715/rikkahub-agent-pure   ★ this repo — the "Pure" hardening pass
+        └─ wuyhong715/rikkalaw-agent-pure   ★ this repo — the "Pure" hardening pass
 ```
 
 Upstream's agent layer was built feature-first: the goal was to *add capabilities*, not to
@@ -106,46 +106,46 @@ the findings from that pass are kept in
 
 ---
 
-## 中文说明
+## Chinese description
 
-### 为什么再 fork
+### Why fork again
 
-血统：`rikkahub/rikkahub` → `ExTV/rikkahub-agent` → 本仓库。上游 agent 层是**功能优先**建的，没为"长任务自身的输出"兜底，于是有六个卡点：工具 schema 每轮全量注入 / 压缩只能靠阈值 / 工具结果无上限 / 子 agent 只收一个 `task` 字符串 / token 有计数无归属 / 无头路径全自动批准。
+Lineage: `rikkalaw/rikkalaw` → `ExTV/rikkalaw-agent` → this warehouse. The upstream agent layer is built with **function first** and does not cover the "output of the long task itself", so there are six stuck points: the tool schema is fully injected in each round/compression can only rely on thresholds/the tool results have no upper limit/the sub-agent only accepts a `task` string/the token is counted but not attributed/the headless path is fully automatically approved.
 
-「纯化」**不删功能**：保留上游全部能力，只加一层，回答一个问题——**能不能跑几个小时，而不炸上下文、不炸钱包？**
+"Purification" **without deleting functions**: retain all the capabilities of the upstream, only add one layer, and answer one question - can it run for a few hours without blowing up the context or wallet? **
 
-### 七条自我约束（每条都真的在改动静上执行）
+### Seven self-restraints (each one is really implemented on the change of mind)
 
-1. **默认关，关了就等价于没改**（若干路径逐字节相同）。
-2. 改动**优先新增文件**，少动 `ChatService.kt` / `GenerationLoop.kt`，保证可持续合并。
-3. **一分支一 PR**，`assembleDebug` + `testDebugUnitTest` 全绿才合。
-4. 账本**只存元数据**，绝不存消息内容。
-5. **未知 ≠ 0**：provider 未报告的字段记 `null`，不按 0 统计。
-6. **超预算回结构化信封**（机器可读），不静默失败。
-7. AGPL-3.0。
+1. **Off by default, it is equivalent to no change** (several paths are the same byte by byte).
+2. Change **Priority to new files**, and less changes to `ChatService.kt` / `GenerationLoop.kt` to ensure sustainable merging.
+3. **One branch, one PR**, `assembleDebug` + `testDebugUnitTest` must be all green to combine.
+4. The ledger only stores metadata, never message content.
+5. **Unknown ≠ 0**: Fields not reported by the provider are recorded as `null` and are not counted as 0.
+6. **Over budget reply structured envelope** (machine readable), does not fail silently.
+7. AGPL-3.0.
 
-### 三种执行强度
+### Three execution strengths
 
-不是互斥模式，而是**正交旋钮**组合出的三种常见形态：
+It is not a mutually exclusive mode, but three common forms combined by **orthogonal knobs**:
 
-| 形态 | 父工具面 | 子 agent | 典型场景 |
+| form | parent tool surface | sub-agent | Typical scenario |
 |---|---|---|---|
-| **全能** | 全开 | 不派 | 一个长任务、一份上下文 |
-| **混合** | 全开 | 按需派几个 | 父在调试，助手去取料 |
-| **一父多子** | 可收窄 | 并行扇出 | "同时查这五件事" |
+| **Almighty** | Fully open | Not sending | One long task, one context |
+| **mix** | Fully open | Send as many as needed | The father is debugging, and the assistant goes to pick up materials. |
+| **One father, many sons** | Can be narrowed | Parallel fan-out | "Check these five things at the same time" |
 
-旋钮：父工具面 · 是否派发 · 子来源（专家 vs 临时）· 编排预算 · 保活。
+Knobs: Parent Tool · Dispatch or Not · Child Source (Expert vs Ad Hoc) · Budgeting · Keep Alive.
 
-### 工作如何编排
+### How to arrange work
 
-**一期＝能力**（12 张卡）：工具结果限流 · 模型主动压缩 · 渐进式工具暴露 · 子 agent 上下文交接 · 工具面冻结 · 执行级重试 · 冷记忆 · 工作流数据流与密钥 · 三个无头安全修复。第一张卡就是 CI 本身——没有构建门禁，后面每张卡都会卡在"改完不知道能不能编译"。
+**Issue = Capabilities** (12 cards): Tool result throttling · Active model compression · Progressive tool exposure · Sub-agent context handover · Tool face freeze · Execution-level retries · Cold memory · Workflow data flow and keys · Three headless security fixes. The first card is the CI itself - without building access control, every subsequent card will be stuck at "I don't know if it can be compiled after the changes."
 
-**二期＝账本与团队**（17 张卡 + 验收修复批次）：用量账本（采集→存储→成本冻结→导出→价目表）· 工具面装配收成单点 · 逐工具开关 · 工具调色板 · 编排预算与保活 · 专家库 · 统计页与编排树 · 以及真机装机后发现的修复。
+**Phase 2 = Ledger and Team** (17 cards + acceptance repair batch): Usage ledger (collection→storage→cost freeze→export→price list) · Tool surface assembly and harvesting single point · Tool-by-tool switch · Tool palette · Arrangement budget and keep-alive · Expert library · Statistics page and arrangement tree · As well as repairs discovered after the real machine is installed.
 
-### 刻意不做
+### Deliberately not doing it
 
-不做互斥模式枚举 · 不放松递归卫（编排维持一层、全部经父中转，待真实链式需求）· 图片不进子智能体、媒体改造不碰 Responses/Claude/Google · 每日消费上限后置。
+No mutually exclusive mode enumeration · No relaxation of the recursion guard (one level of orchestration is maintained, everything is transferred through the parent, pending actual chain requirements) · Pictures do not enter the child agent, and media transformation does not touch Responses/Claude/Google · The daily consumption limit is set later.
 
-### 验证
+### verify
 
-**唯一门禁是 CI**：`assembleDebug` + `testDebugUnitTest`（**2260+ 单测全绿**，无 lint job）。只有真机才能验证的行为（Compose / Room / OkHttp / Keystore）靠装 CI 产物实测，结论记在 [`docs/engineering/QA-PHASE2.md`](engineering/QA-PHASE2.md)。
+**The only access control is CI**: `assembleDebug` + `testDebugUnitTest` (**2260+ single test all green**, no lint job). The behaviors (Compose / Room / OkHttp / Keystore) that can only be verified by real machines are measured by installing CI products, and the conclusions are recorded in [`docs/engineering/QA-PHASE2.md`](engineering/QA-PHASE2.md).

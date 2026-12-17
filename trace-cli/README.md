@@ -1,9 +1,9 @@
 # trace-cli
 
-使用真实 Provider 的 SSE 响应生成 `ai` 模块可回放的 `events.jsonl`。CLI 只记录 SSE 分帧后的
-`id`、`event`、`data` 和 `retryMillis`，不会记录请求头或 API Key。
+Generate `ai` replayable `events.jsonl` using the real Provider's SSE response. The CLI only records SSE framed
+`id`, `event`, `data`, and `retryMillis` will not log request headers or API Keys.
 
-支持的 Provider：
+Supported Providers:
 
 - `openai-responses`
 - `openai-chat`
@@ -11,7 +11,7 @@
 - `google-generateContent`
 - `google-interactions`
 
-## 安装
+## Install
 
 ```bash
 cd trace-cli
@@ -19,7 +19,7 @@ bun install
 cp .env.example .env
 ```
 
-在 `.env` 中填写需要使用的密钥：
+Fill in the key you need to use in `.env`:
 
 ```dotenv
 OPENAI_API_KEY=...
@@ -28,41 +28,41 @@ GEMINI_API_KEY=...
 DEEPSEEK_API_KEY=...
 ```
 
-`.env` 已被子项目的 `.gitignore` 排除。也可以在单条 trace 中用 `apiKeyEnv`
-指定其他环境变量名。
+`.env` has been excluded by subproject `.gitignore`. You can also use `apiKeyEnv` in a single trace
+Specify other environment variable names.
 
-## 生成轨迹
+## Generate trajectory
 
-直接编辑 `traces.yml` 中需要录制的 Provider、模型和请求体。
+Directly edit the Provider, model and request body that need to be recorded in `traces.yml`.
 
-查看配置解析后的 case：
+View the case after configuration parsing:
 
 ```bash
 bun run trace -- traces.yml --list
 ```
 
-检查脱敏后的实际请求，不访问网络：
+Check the actual request after desensitization, without accessing the network:
 
 ```bash
 bun run trace -- traces.yml --case openai-responses-tool --dry-run
 ```
 
-生成一条或全部轨迹：
+Generate one or all trajectories:
 
 ```bash
 bun run trace -- traces.yml --case openai-responses-tool
 bun run trace -- traces.yml
 ```
 
-默认不会覆盖已有文件。确认需要重新录制时使用：
+Existing files will not be overwritten by default. Use when confirming the need to re-record:
 
 ```bash
 bun run trace -- traces.yml --case openai-responses-tool --force
 ```
 
-CLI 先写入临时文件，请求和 SSE 解析全部成功后再原子替换目标 `events.jsonl`。
+The CLI first writes the temporary file, and then atomically replaces the target `events.jsonl` after the request and SSE parsing are all successful.
 
-## YAML 格式
+## YAML format
 
 ```yaml
 version: 1
@@ -76,14 +76,14 @@ traces:
     provider: openai-responses
     model: gpt-5.6
     apiKeyEnv: OPENAI_API_KEY
-    # 可选：覆盖 provider 默认认证方式，例如 OpenRouter Anthropic Messages 使用 Bearer。
+    # Optional: Override the provider's default authentication method, for example OpenRouter Anthropic Messages uses Bearer.
     auth:
       header: Authorization
       scheme: Bearer
     baseUrl: https://api.openai.com/v1
-    # endpoint 可省略，也可以是相对 baseUrl 的路径或完整 URL。
+    # The endpoint can be omitted, or it can be a path relative to baseUrl or a full URL.
     endpoint: /responses
-    # output 可省略；默认写入 outputRoot/provider/name/events.jsonl。
+    # output can be omitted; by default it is written to outputRoot/provider/name/events.jsonl.
     output: ../ai/src/test/resources/stream-traces/openai-responses/responses-tool/events.jsonl
     headers: {}
     timeoutMs: 120000
@@ -105,10 +105,10 @@ traces:
             additionalProperties: false
 ```
 
-CLI 会自动添加各 Provider 所需的认证 Header，并为 OpenAI、Claude 和 Google Interactions
-请求强制设置 `stream: true`。`google-generateContent` 使用
-`:streamGenerateContent?alt=sse`，其模型名只用于 URL；`google-interactions` 使用
-`/interactions`，模型名会写入请求体。Interactions 也支持省略 `model`，直接在 `body.agent`
-中指定 Agent。
+The CLI will automatically add the authentication header required by each Provider, and provide
+Requesting forced setting of `stream: true`. `google-generateContent` use
+`:streamGenerateContent?alt=sse`, whose model name is only used in URLs; `google-interactions` is used
+`/interactions`, the model name will be written into the request body. Interactions also supports omitting `model`, directly in `body.agent`
+Agent specified in .
 
-生成后仍需人工创建对应的 `expected.json`，再把目录加入 `StreamTraceReplayTest`。
+After generation, you still need to manually create the corresponding `expected.json`, and then add the directory to `StreamTraceReplayTest`.

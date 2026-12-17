@@ -25,24 +25,24 @@ def translator():
 
 @pytest.mark.asyncio
 async def test_prompt_translates_to_tishici(translator):
-    """'prompt' 在 AI/LLM 上下文中应翻译为'提示词'而非'提示'。"""
+    """'prompt' should be translated as 'prompt word' rather than 'prompt' in an AI/LLM context."""
     result = await translator.translate_batch(
         {"system_prompt": "System Prompt", "prompt_template": "Prompt Template"},
         "Chinese (Simplified)",
     )
     assert "system_prompt" in result
     assert "prompt_template" in result
-    assert "提示词" in result["system_prompt"], (
-        f"Expected '提示词' in system_prompt translation, got: {result['system_prompt']!r}"
+    assert "prompt word" in result["system_prompt"], (
+        f"Expected 'prompt word' in system_prompt translation, got: {result['system_prompt']!r}"
     )
-    assert "提示词" in result["prompt_template"], (
-        f"Expected '提示词' in prompt_template translation, got: {result['prompt_template']!r}"
+    assert "prompt word" in result["prompt_template"], (
+        f"Expected 'prompt word' in prompt_template translation, got: {result['prompt_template']!r}"
     )
 
 
 @pytest.mark.asyncio
 async def test_placeholder_preserved(translator):
-    """Android 占位符 %1$s / %s 不应被翻译或修改。"""
+    """Android placeholders %1$s / %s should not be translated or modified."""
     result = await translator.translate_batch(
         {"welcome_user": "Welcome, %1$s!", "items_count": "You have %d items"},
         "Chinese (Simplified)",
@@ -57,7 +57,7 @@ async def test_placeholder_preserved(translator):
 
 @pytest.mark.asyncio
 async def test_brand_name_not_translated(translator):
-    """品牌名 'OpenAI'、'Anthropic'、'Google' 不应被翻译。"""
+    """Brand names 'OpenAI', 'Anthropic', 'Google' should not be translated."""
     result = await translator.translate_batch(
         {"provider_openai": "OpenAI Provider", "provider_anthropic": "Anthropic Provider"},
         "Chinese (Simplified)",
@@ -72,7 +72,7 @@ async def test_brand_name_not_translated(translator):
 
 @pytest.mark.asyncio
 async def test_token_not_over_translated(translator):
-    """'Token' 在 LLM 上下文中应保留英文或译为 'Token'，不应译为'令牌'等无关词。"""
+    """'Token' should remain in English or be translated as 'Token' in the LLM context, and should not be translated into irrelevant words such as 'token'."""
     result = await translator.translate_batch(
         {"token_usage": "Token Usage", "max_tokens": "Max Tokens"},
         "Chinese (Simplified)",
@@ -86,7 +86,7 @@ async def test_token_not_over_translated(translator):
 
 @pytest.mark.asyncio
 async def test_keys_preserved_in_response(translator):
-    """返回 JSON 的 key 必须与输入一一对应。"""
+    """The key returned in JSON must correspond one-to-one with the input."""
     entries = {
         "setting_title": "Settings",
         "cancel_button": "Cancel",
@@ -100,8 +100,8 @@ async def test_keys_preserved_in_response(translator):
 
 @pytest.mark.asyncio
 async def test_non_empty_translations(translator):
-    """每个 key 翻译结果不能为空字符串。"""
-    entries = {"app_name": "RikkaHub", "loading": "Loading..."}
+    """The translation result of each key cannot be an empty string."""
+    entries = {"app_name": "RikkaLaw", "loading": "Loading..."}
     result = await translator.translate_batch(entries, "Chinese (Simplified)")
     for key, val in result.items():
         assert val and val.strip(), f"Translation for {key!r} is empty"

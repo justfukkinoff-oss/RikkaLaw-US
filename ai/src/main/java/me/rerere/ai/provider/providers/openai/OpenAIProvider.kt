@@ -1026,7 +1026,7 @@ class OpenAIProvider(
     }
 
     /**
-     * Zhipu (CogVideoX / 清影) text-to-video / image-to-video: submit a `videos/generations` task and
+     * Zhipu (CogVideoX / Qingying) text-to-video / image-to-video: submit a `videos/generations` task and
      * poll `async-result/{id}` until `task_status == SUCCESS`. See [ZhipuVideoRequest].
      */
     private suspend fun generateVideoViaZhipu(

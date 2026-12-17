@@ -1,82 +1,82 @@
-# 上下文自动压缩改造指导意见
+# Guidance on contextual automatic compression transformation
 
-审阅日期：2026-08-01  
-范围：记录改造前基线、参考实现和后续设计。本文所述“当前实现”指改造前代码。
+Review date: 2026-08-01  
+Scope: Document pre-retrofit baseline, reference implementation, and follow-on design. The "current implementation" mentioned in this article refers to the code before the transformation.
 
-> 2026-08-01 实施更新：手动压缩已改为写入独立摘要与消息边界，原始
-> `message_node` 不再删除。模型请求读取“摘要 + 边界后的原始消息”。设置页已增加
-> 自动压缩开关和触发百分比，已知 `Model.contextLength` 的模型会在请求前检查预算。
-> 流式生成结果按消息 ID 合并回完整会话，摘要前缀不会写入或选中任何原始消息节点。
+> 2026-08-01 Implementation update: Manual compression has been changed to write independent digests with message boundaries, original
+> `message_node` will no longer be deleted. The model requests to read "original message after summary + bounds". Settings page has been added
+> Automatic compression switch and trigger percentage, models with known `Model.contextLength` will check the budget before requesting.
+> Streaming results are merged back into full sessions by message ID, and the digest prefix does not write or select any of the original message nodes.
 
-## 1. 现象确认
+## 1. Phenomenon confirmation
 
-### 1.1 改造前：手动压缩会让旧消息从当前会话中消失
+### 1.1 Before transformation: Manual compression will make old messages disappear from the current session
 
-现象已由代码直接确认：
+The phenomenon has been directly confirmed by the code:
 
-- `CompressContextDialog.kt` 的警告文案明确写着“压缩上下文将重置当前对话中的所有消息”。
-- `ChatService.compressConversation()` 将旧消息分成“待压缩部分”和最近消息，调用压缩模型后构造新的 `messageNodes`，最后用 `conversation.copy(messageNodes = newMessageNodes)` 覆盖原会话。
-- `ConversationRepository.updateConversation()` 在写入新节点前执行 `messageNodeDAO.deleteByConversation()`，再插入新节点。
-- `message_node` 表没有归档副本，全文索引也会按新会话重建。因此旧节点并非只从界面隐藏，当前实现下确实没有可恢复的历史副本。
+- The warning text for `CompressContextDialog.kt` explicitly says "Compressing the context will reset all messages in the current conversation."
+- `ChatService.compressConversation()` divides the old messages into "parts to be compressed" and recent messages, calls the compression model and constructs a new `messageNodes`, and finally overwrites the original session with `conversation.copy(messageNodes = newMessageNodes)`.
+- `ConversationRepository.updateConversation()` Execute `messageNodeDAO.deleteByConversation()` before writing the new node, and then insert the new node.
+- There are no archive copies of the `message_node` table, and the full-text index will also be rebuilt for the new session. So the old nodes are not just hidden from the interface, there is indeed no recoverable historical copy under the current implementation.
 
-关键位置：
+Key positions:
 
 ```text
-app/src/main/java/me/rerere/rikkahub/service/ChatService.kt:1252-1341
-app/src/main/java/me/rerere/rikkahub/data/repository/ConversationRepository.kt:296-306
-app/src/main/java/me/rerere/rikkahub/data/db/dao/MessageNodeDAO.kt:37-38
+app/src/main/java/me/rerere/rikkalaw/service/ChatService.kt:1252-1341
+app/src/main/java/me/rerere/rikkalaw/data/repository/ConversationRepository.kt:296-306
+app/src/main/java/me/rerere/rikkalaw/data/db/dao/MessageNodeDAO.kt:37-38
 app/src/main/res/values/strings.xml:273
 ```
 
-### 1.2 改造前：没有通用的自动压缩或溢出恢复
+### 1.2 Before retrofit: No universal automatic compression or overflow recovery
 
-`compressConversation()` 的调用链只有聊天页的手动入口：
+The call chain of `compressConversation()` only has the manual entry of the chat page:
 
 ```text
 FilesPicker -> ChatPage -> ChatVM.handleCompressContext -> ChatService.compressConversation
 ```
 
-生成链路直接把 `conversation.currentMessages` 交给 `GenerationHandler`。发送失败时，`ChatService.handleMessageComplete()` 只保存状态并调用 `addError()`，没有检测上下文溢出、调用压缩模型、重建请求或自动重试。因此当提供商拒绝过长上下文时，用户看到的“执行到一半停止”是当前设计的合理结果。
+Generate a link and hand `conversation.currentMessages` directly to `GenerationHandler`. When sending fails, `ChatService.handleMessageComplete()` only saves the state and calls `addError()` without detecting context overflow, calling the compression model, rebuilding the request, or automatically retrying. So the "half-execution halt" that the user sees when the provider rejects a context that is too long is a reasonable consequence of the current design.
 
-补充限制：
+Additional restrictions:
 
-- `Assistant.contextMessageSize` 默认值为 `0`，表示不限条数。
-- `limitContext()` 只按消息条数截取，保留完整工具调用依赖，不做摘要，也不按 token 预算。
-- `AICoreProvider` 对 Gemini Nano 特殊保留最近 6 条消息，这是提供商专用截断，不是通用自动压缩。
-- `Model.contextLength` 已存在，但目前没有接入生成请求预算。
-- 半途停止也可能来自网络错误、工具墙钟预算或最大步骤数，后续应通过日志中的错误类型区分，不能把所有停止都归因于上下文溢出。
+- `Assistant.contextMessageSize` The default value is `0`, which means there is no limit to the number of entries.
+- `limitContext()` is only intercepted based on the number of messages, retaining the complete tool call dependencies, without summarizing, and not based on token budget.
+- `AICoreProvider` Special retention of the last 6 messages for Gemini Nano, this is provider-specific truncation, not universal automatic compression.
+- `Model.contextLength` already exists, but there is currently no access generation request budget.
+- Half-way stalls may also come from network errors, tool wall clock budget, or maximum number of steps. They should be distinguished later by the error type in the log. All stalls cannot be attributed to context overflow.
 
-关键位置：
+Key positions:
 
 ```text
-app/src/main/java/me/rerere/rikkahub/service/ChatService.kt:858-864, 1018-1036
-app/src/main/java/me/rerere/rikkahub/data/ai/GenerationHandler.kt:990
+app/src/main/java/me/rerere/rikkalaw/service/ChatService.kt:858-864, 1018-1036
+app/src/main/java/me/rerere/rikkalaw/data/ai/GenerationHandler.kt:990
 ai/src/main/java/me/rerere/ai/ui/Message.kt:272-315
-app/src/main/java/me/rerere/rikkahub/data/model/Assistant.kt:27
+app/src/main/java/me/rerere/rikkalaw/data/model/Assistant.kt:27
 ai/src/main/java/me/rerere/ai/provider/Model.kt:21
 ```
 
-### 1.3 改造前：设置页没有自动压缩开关和阈值
+### 1.3 Before transformation: There is no automatic compression switch and threshold in the settings page
 
-设置中已有压缩模型和压缩提示词：
+The compression model and compression prompt words are already in the settings:
 
 ```text
 compressModelId
 compressPrompt
 ```
 
-它们只决定手动压缩时使用的模型和提示词。`Settings` 没有 `enabled`、触发比例、保留预算、失败重试等自动压缩配置，设置页也没有对应控件。因此该现象确认成立。
+They only determine the model and hint words used when compressing manually. `Settings` does not have automatic compression configurations such as `enabled`, trigger ratio, retention budget, failure retry, etc., and there is no corresponding control on the settings page. Therefore, this phenomenon is confirmed to be established.
 
-## 2. 参考实现
+## 2. Reference implementation
 
-已将以下项目浅克隆到 `D:\Temp`：
+The following projects have been shallow cloned into `D:\Temp`:
 
-- OpenCode：`D:\Temp\opencode`，提交 `19231fce4b70aa5f7894a0a0eb20ff29bd417db5`
-- Aider：`D:\Temp\aider`，提交 `5dc9490bb35f9729ef2c95d00a19ccd30c26339c`
+- OpenCode: `D:\Temp\opencode`, submit `19231fce4b70aa5f7894a0a0eb20ff29bd417db5`
+- Aider: `D:\Temp\aider`, submit `5dc9490bb35f9729ef2c95d00a19ccd30c26339c`
 
-### OpenCode 的可借鉴点
+### Lessons learned from OpenCode
 
-参考文件：
+Reference documents:
 
 ```text
 D:\Temp\opencode\packages\opencode\src\session\compaction.ts
@@ -86,126 +86,126 @@ D:\Temp\opencode\packages\core\src\session\compaction.ts
 D:\Temp\opencode\packages\core\src\session\history.ts
 ```
 
-核心做法：
+Core practices:
 
-1. 用模型的 context limit 减去输出预算和安全缓冲，得到可用输入预算。
-2. 在请求前按 token 估算触发自动压缩，在提供商返回 overflow 时再走一次恢复路径。
-3. 按完整 user turn 保留尾部，工具调用和工具结果不可拆开。尾部优先按 token 预算选择，而不是固定消息条数。
-4. 压缩摘要是一个带边界标记的持久化事件。旧消息仍保存在数据库，加载给模型时从最近的压缩边界开始读取。
-5. 摘要失败时保留原会话并报告错误；成功后生成 synthetic continuation，让原请求最多自动继续一次。
-6. 对旧工具输出做单独截断或标记，防止一条工具结果占满整个压缩请求。
-7. 每次压缩带 `auto`、`overflow`、尾部起点等元数据，便于 UI 展示、回退和诊断。
+1. Subtract the output budget and safety buffer from the model's context limit to get the available input budget.
+2. Trigger automatic compression by token estimate before requesting, and then take the recovery path again when the provider returns overflow.
+3. Press the complete user turn to keep the tail, the tool call and the tool result cannot be separated. The tail is first selected based on the token budget, rather than a fixed number of messages.
+4. A compact digest is a boundary-marked persistence event. Old messages are still saved in the database and are read starting from the nearest compression boundary when loaded into the model.
+5. When the digest fails, the original session is retained and an error is reported; upon success, a synthetic continuation is generated, allowing the original request to automatically continue at most once.
+6. Truncate or mark the output of old tools individually to prevent one tool result from filling the entire compression request.
+7. Each compression contains metadata such as `auto`, `overflow`, and the starting point of the tail, which facilitates UI display, rollback, and diagnosis.
 
-### Aider 的可借鉴点
+### Lessons learned from Aider
 
-参考文件：
+Reference documents:
 
 ```text
 D:\Temp\aider\aider\history.py
 ```
 
-核心做法：
+Core practices:
 
-1. 用模型 tokenizer 统计每条消息的 token 数，按总预算判断是否过大。
-2. 先保留尾部约一半预算，头部发送给摘要模型。
-3. 摘要加尾部仍超限时递归压缩，设置深度上限，避免压缩循环。
-4. 摘要请求预留安全空间，并支持多个模型依次重试。
-5. 摘要结果以明确的 summary 前缀作为后续上下文的一部分。
+1. Use the model tokenizer to count the number of tokens in each message and determine whether it is too large based on the total budget.
+2. About half of the budget is reserved for the tail first, and the head is sent to the summary model.
+3. If the summary plus tail still exceeds the limit, recursive compression is performed, and an upper limit of depth is set to avoid compression loops.
+4. Summary requests reserve safe space and support multiple models to be retried in sequence.
+5. Summary results are presented as part of subsequent context with an explicit summary prefix.
 
-本项目应优先采用 OpenCode 的“持久化边界 + 自动继续”结构，再吸收 Aider 的 tokenizer、递归压缩和多模型失败回退。
+This project should give priority to using OpenCode's "persistence boundary + automatic continuation" structure, and then absorb Aider's tokenizer, recursive compression and multi-model failure fallback.
 
-## 3. 推荐的目标设计
+## 3. Recommended target design
 
-### 3.1 数据层：压缩只改变模型视图，不删除原文
+### 3.1 Data layer: Compression only changes the model view and does not delete the original text.
 
-建议新增独立的 `conversation_compaction` 表，而不是继续覆盖 `message_node`：
+It is recommended to add a separate `conversation_compaction` table instead of continuing to overwrite `message_node`:
 
 - `id`
 - `conversation_id`
 - `sequence`
-- `source_end_node_id` 或可稳定定位的源范围
+- `source_end_node_id` or source range for stable positioning
 - `tail_start_node_id`
 - `summary`
 - `summary_model_id`
-- `auto`、`overflow`、`status`
-- `created_at`、`completed_at`、错误信息
+- `auto`, `overflow`, `status`
+- `created_at`, `completed_at`, error message
 
-压缩成功时在同一 Room 事务中写入一条压缩记录和活动边界。原始 `message_node` 保留，聊天历史页仍能查看完整记录；请求构造器只读取“最新摘要 + 边界之后的原始尾部”。
+When the compression is successful, a compression record and activity boundary are written in the same Room transaction. The original `message_node` is retained, the chat history page can still view the complete record; the request constructor only reads "the latest summary + the original tail after the boundary".
 
-手动压缩和自动压缩必须共用同一个服务。手动压缩不再调用 `updateConversation()` 删除节点，只创建一条手动压缩记录。这样用户可以查看压缩前后的差异，也能在失败时继续使用原上下文。
+Manual compression and automatic compression must share the same service. Manual compression no longer calls `updateConversation()` to delete nodes, and only creates one manual compression record. This way users can view the differences before and after compression, and can continue to use the original context in case of failure.
 
-### 3.2 配置层：增加可解释的自动压缩设置
+### 3.2 Configuration layer: Add interpretable automatic compression settings
 
-建议在 `Settings` 增加：
+It is recommended to add in `Settings`:
 
 - `autoCompactionEnabled`
-- `autoCompactionTriggerRatio`，默认约 `0.80`
+- `autoCompactionTriggerRatio`, default is about `0.80`
 - `compactionReservedOutputTokens`
-- `compactionPreserveRecentTokens` 或保留 turn 数
-- `compactionMaxRetriesPerTurn`，固定为 1，防止循环
-- 继续复用已有的 `compressModelId` 和 `compressPrompt`
+- `compactionPreserveRecentTokens` or retain the number of turns
+- `compactionMaxRetriesPerTurn`, fixed to 1 to prevent loops
+- Continue to reuse existing `compressModelId` and `compressPrompt`
 
-设置页应显示当前模型的 context length、估算的触发点和“压缩不会删除原始历史”的说明。已有用户的迁移默认值需要明确：建议升级用户默认关闭并提示一次，新安装可默认开启，避免升级后突然产生额外摘要请求和费用。
+The settings page should show the context length of the current model, the estimated trigger point, and a note that "compression does not delete the original history." The default value for migration of existing users needs to be clear: it is recommended that upgrading users turn it off by default and prompt once, and new installations can turn it on by default to avoid sudden additional digest requests and fees after upgrades.
 
-### 3.3 请求层：增加统一的 `ContextBudgetPlanner`
+### 3.3 Request layer: Add unified `ContextBudgetPlanner`
 
-不要在 `ChatService` 中按消息条数猜测。建议在 `GenerationHandler` 已经组装好系统提示、历史、工具描述和输入变换之后调用规划器：
+Don't guess at the number of messages in `ChatService`. It is recommended to call the planner after `GenerationHandler` has assembled system prompts, history, tool descriptions, and input transformations:
 
-1. 获取 `Model.contextLength`，未知时只使用提供商 overflow 恢复，不做激进截断。
-2. 估算完整请求 token，扣除输出上限和安全缓冲。
-3. 超过触发比例时，选择完整的历史 turn 作为压缩头部。
-4. 保留当前用户 turn、未完成工具调用及其结果，不能在工具审批期间压缩半个调用。
-5. 生成或更新 anchored summary，摘要中合并上一次 summary，并删除已经过时的事实。
-6. 返回“摘要 + 原始尾部”的模型消息视图，同时把压缩事件持久化。
+1. Get `Model.contextLength`, only use provider overflow recovery when unknown, no aggressive truncation.
+2. Estimate the full request token, minus the output cap and safety buffer.
+3. When the trigger ratio is exceeded, the complete history turn is selected as the compression header.
+4. Current user turns, outstanding tool calls, and their results are retained, and half calls cannot be squashed during tool approval.
+5. Generate or update an anchored summary, merge the previous summary into the summary, and delete outdated facts.
+6. Returns a "summary + raw tail" view of the model message while persisting the compressed events.
 
-优先使用各提供商的真实 usage 反馈校准估算；没有 tokenizer 时使用保守估算，并始终预留输出和工具 schema 的空间。不要把 `contextMessageSize` 当成 token limit，它只能作为用户手动限制历史条数的兼容选项。
+Prefer calibrating estimates using real usage feedback from each provider; use conservative estimates when there is no tokenizer, and always leave room for output and tool schemas. Do not regard `contextMessageSize` as a token limit. It can only be used as a compatible option for users to manually limit the number of history items.
 
-### 3.4 自动流程与失败语义
+### 3.4 Automatic process and failure semantics
 
-每个用户 turn 和每个工具 step 都应走同一个预算检查：
+Every user turn and every tool step should go through the same budget check:
 
 ```text
-组装请求
-  -> 未超阈值：正常发送
-  -> 接近阈值：先压缩，再发送
-  -> 提供商返回 context overflow：压缩并重试一次
-  -> 摘要成功：从压缩边界重建请求并自动继续一次
-  -> 摘要失败/再次 overflow：保留原始消息，显示明确错误，不删除历史
+Assembly request
+  -> Not exceeding the threshold: sending normally
+  -> Close to threshold: compress first, then send
+  -> provider returns context overflow: compress and try again
+  -> Digest successful: Rebuild request from compression boundary and automatically continue once
+  -> Summary fails/overflows again: keep original message, show clear error, don't delete history
 ```
 
-实现时需要：
+Implementation requires:
 
-- 每个会话一个 compaction mutex，避免用户点击手动压缩和自动压缩并发写入。
-- 用 compaction epoch 或重试计数阻止“压缩后仍超限”的无限循环。
-- 自动继续消息标记为 synthetic，不显示成用户真实输入。
-- 压缩中断、网络失败、模型未配置、提供商禁用时都保持原始会话可继续。
-- 后台任务、Telegram、子代理也必须复用该服务，不能只在聊天页接入。
-- 记录开始、成功、失败、overflow、保留 token 和摘要模型，便于确认“执行到一半停止”的真实原因。
+- One compaction mutex per session to avoid users hitting manual compaction and automatic compaction for concurrent writes.
+- Use compaction epochs or retry counts to prevent "overrun after compaction" infinite loops.
+- Auto-continue messages are marked as synthetic and do not appear as actual user input.
+- Compression interruption, network failure, model not configured, provider disabled all keep the original session continuable.
+- Background tasks, Telegram, and sub-agents must also reuse this service and cannot only access it on the chat page.
+- Record start, success, failure, overflow, retention token and summary model to facilitate confirmation of the real reason for "stopping in the middle of execution".
 
-### 3.5 UI 处理
+### 3.5 UI processing
 
-- 在模型或助手设置中加入自动压缩开关、触发比例、保留 turn/token 和压缩模型选择。
-- 会话页显示“正在压缩上下文”状态，禁止重复触发。
-- 压缩记录作为时间线标记展示，提供查看摘要、查看压缩前历史和回退活动边界的入口。
-- 手动压缩确认文案改为“为模型请求生成摘要，原始消息仍保留”，避免继续暗示消息被重置。
+- Added automatic compression switch, trigger scale, retain turn/token and compression model selection to model or assistant settings.
+- The session page displays the "Context Compressing" status, and repeated triggering is prohibited.
+- Compression records are displayed as timeline markers, providing access to view summaries, view pre-compression history, and rollback activity boundaries.
+- The manual compression confirmation text was changed to "Generate summary for model request, original message remains" to avoid continuing to imply that the message has been reset.
 
-## 4. 实施顺序
+## 4. Implementation sequence
 
-1. 先增加 Room 实体、迁移、DAO 和 `ConversationCompaction` 领域对象，补充“压缩失败不删除任何节点”的测试。
-2. 实现 token 预算规划器、完整 turn 选择、工具输出截断和 anchored summary 提示词。
-3. 将手动压缩改为写入压缩记录，并在 `GenerationHandler` 请求前接入统一规划器。
-4. 在 provider overflow 错误路径接入一次自动压缩和自动继续。
-5. 增加设置页、会话状态、历史查看/回退和日志指标。
-6. 为 OpenAI、Claude、Google、OpenRouter、AICore、工具调用、图片附件、并发压缩和迁移分别补测试，再进行真机验证。
+1. First add Room entities, migrations, DAO and `ConversationCompaction` domain objects, and supplement the test of "no nodes will be deleted if compression fails".
+2. Implements token budget planner, full turn selection, tool output truncation, and anchored summary prompt words.
+3. Change manual compression to writing compression records, and connect to the unified planner before `GenerationHandler` requests.
+4. Enable automatic compression and automatic continuation in the provider overflow error path.
+5. Added settings page, session status, history view/rewind and log indicators.
+6. Supplement tests for OpenAI, Claude, Google, OpenRouter, AICore, tool calls, image attachments, concurrent compression and migration, and then conduct real machine verification.
 
-## 5. 验收标准
+## 5. Acceptance criteria
 
-- 手动或自动压缩后，原始 `message_node` 数量不减少，压缩摘要和边界可查询。
-- 下一次请求只发送摘要与尾部，且工具调用/结果保持完整。
-- 已知 context length 的模型在达到阈值前自动压缩，超过阈值后的 provider overflow 最多自动恢复一次。
-- 摘要模型失败、网络失败或压缩请求再次超限时，原会话可继续，用户能看到具体原因。
-- 重复压缩不会重复累积旧摘要；新摘要会合并并替换上一条活动摘要。
-- 设置中可关闭自动压缩，且关闭后 overflow 不会静默删除或改写历史。
-- 日志能区分 context overflow、网络错误、工具墙钟预算、最大步骤数和用户主动停止。
+- After manual or automatic compression, the original number of `message_node` is not reduced, and the compression summary and boundaries can be queried.
+- The next request only sends the summary and trailer, and the tool calls/results remain intact.
+- Models with known context length are automatically compressed before reaching the threshold, and provider overflow after exceeding the threshold is automatically restored at most once.
+- When the summary model fails, the network fails, or the compression request exceeds the limit again, the original session can be continued, and the user can see the specific reasons.
+- Repeated compaction does not accumulate old summaries over and over again; new summaries merge and replace the previous active summary.
+- Automatic compression can be turned off in the settings, and after it is turned off, overflow will not silently delete or rewrite history.
+- Logs can distinguish between context overflow, network errors, tool wall clock budget, maximum number of steps, and user-initiated stops.
 
-本次实现已使用本机 Android Studio JBR 与 Android SDK 通过 Kotlin 编译、上下文压缩单元测试和完整 Debug APK 构建。
+This implementation has been built with Kotlin compilation, context compression unit tests, and a full Debug APK using native Android Studio JBR and the Android SDK.

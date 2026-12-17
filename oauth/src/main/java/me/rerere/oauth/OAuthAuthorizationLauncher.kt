@@ -9,7 +9,7 @@ fun interface OAuthAuthorizationLauncher {
     fun launch(context: Context, authorizationUrl: String)
 }
 
-/** 使用 Custom Tabs 打开 OAuth 授权页面。 */
+/** Use Custom Tabs to open the OAuth authorization page. */
 object CustomTabsOAuthAuthorizationLauncher : OAuthAuthorizationLauncher {
     override fun launch(context: Context, authorizationUrl: String) {
         val intent = CustomTabsIntent.Builder()

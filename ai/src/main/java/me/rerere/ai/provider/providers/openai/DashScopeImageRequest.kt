@@ -32,7 +32,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  *    `input.messages` and whose response already contains the image URLs.
  *
  * Calling a model on the wrong one of these answers `400 InvalidParameter` with the
- * (misleadingly worded) message `url error, please check url！` — see
+ * (misleadingly worded) message `url error, please check url!` — see
  * [isDashScopeEndpointModelMismatch].
  *
  * Editing (`qwen-image-edit*`, the `qwen-image-2.x` / `3.x` line, `wan2.6-image`) rides the **same**
@@ -111,7 +111,7 @@ fun dashScopeTaskPath(taskId: String): String = "/api/v1/tasks/$taskId"
  * **messages** body on this endpoint — one user message whose `content` is a single
  * `{"text": ...}` part. Calling the old endpoint with a new model (or the new endpoint with an
  * old model) makes the gateway answer `400 InvalidParameter` with the message
- * `url error, please check url！`, whose wording misleadingly points at the URL rather than the
+ * `url error, please check url!`, whose wording misleadingly points at the URL rather than the
  * model. That is exactly how `qwen-image-3.0` failed.
  *
  * The route was confirmed live: `POST` with a bogus key answers `401` (route exists), the same
@@ -136,7 +136,7 @@ fun dashScopeUsesMultimodalEndpoint(modelId: String): Boolean {
 
 /**
  * True when a DashScope image response is the "model does not match this endpoint" rejection:
- * `400 InvalidParameter` carrying the message `url error, please check url！`.
+ * `400 InvalidParameter` carrying the message `url error, please check url!`.
  *
  * Alibaba's error-code reference is explicit that this wording does **not** mean the request URL
  * is wrong — it means the `model` value is not valid *for the endpoint that was called* (a text

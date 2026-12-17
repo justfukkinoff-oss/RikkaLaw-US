@@ -3,10 +3,10 @@ package me.rerere.ai.provider.stream
 import kotlinx.serialization.Serializable
 
 /**
- * 与具体 HTTP 客户端无关的 Server-Sent Event。
+ * Server-Sent Event that is independent of specific HTTP clients.
  *
- * [event] 对应 SSE 的 `event` 字段；Provider 响应 JSON 中的 `type` 仍保留在 [data] 内。
- * 轨迹测试记录这一层，因此可以在 OkHttp、Ktor 或其他传输实现之间复用。
+ * [event] corresponds to the `event` field of SSE; `type` in the Provider response JSON remains within [data].
+ * Trace tests document this layer so it can be reused between OkHttp, Ktor or other transport implementations.
  */
 @Serializable
 data class SseEvent(

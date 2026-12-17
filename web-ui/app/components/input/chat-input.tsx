@@ -67,10 +67,10 @@ async function detectUploadFile(
   const buffer = await file.slice(0, 4100).arrayBuffer();
   const detected = await fileTypeFromBuffer(buffer);
 
-  // 无法识别 magic bytes → 文本文件 → 允许，强制 text/plain 防止 OS MIME 映射污染（如 .ts → video/mp2t）
+  // Unrecognized magic bytes → text files → allowed, force text/plain to prevent OS MIME mapping pollution (e.g. .ts → video/mp2t)
   if (!detected) return { allowed: true, mimeType: "text/plain" };
 
-  // 识别为图片 / 视频 / 音频 → 允许，使用 magic bytes 检测到的 MIME
+  // Recognize as image/video/audio → Allow, use magic bytes detected MIME
   if (
     detected.mime.startsWith("image/") ||
     detected.mime.startsWith("video/") ||
@@ -79,7 +79,7 @@ async function detectUploadFile(
     return { allowed: true, mimeType: detected.mime };
   }
 
-  // 允许常见文档格式
+  // Allows common document formats
   const ALLOWED_DOCUMENT_MIMES = new Set([
     "application/pdf",
     "application/msword",
@@ -93,7 +93,7 @@ async function detectUploadFile(
     return { allowed: true, mimeType: detected.mime };
   }
 
-  // 其他可识别的二进制格式（exe、zip 等）→ 拒绝
+  // Other recognized binary formats (exe, zip, etc.) → Reject
   return { allowed: false, mimeType: detected.mime };
 }
 
@@ -277,7 +277,7 @@ function ChatInputInner({
 
       const formData = new FormData();
       uploadableFiles.forEach(({ file, mimeType }) => {
-        // 用 magic bytes 检测结果覆盖浏览器的 file.type，修正跨平台 MIME 歧义
+        // Use magic bytes detection results to overwrite the browser's file.type to correct cross-platform MIME ambiguities
         const safeFile =
           file.type !== mimeType
             ? new globalThis.File([file], file.name, { type: mimeType })
@@ -382,9 +382,9 @@ function ChatInputInner({
       if (isGenerating) return;
       if (event.nativeEvent.isComposing) return;
 
-      // 镜像逻辑：
-      // sendOnEnter = true: Enter 发送，Shift+Enter 换行
-      // sendOnEnter = false: Shift+Enter 发送，Enter 换行
+      // Mirror logic:
+      // sendOnEnter = true: Enter to send, Shift+Enter to wrap
+      // sendOnEnter = false: Shift+Enter to send, Enter to wrap
       const shouldSend = sendOnEnter ? !event.shiftKey : event.shiftKey;
       if (!shouldSend) return;
 
@@ -406,7 +406,7 @@ function ChatInputInner({
     async (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
       if (!canUpload) return;
 
-      // 粘贴长文本自动转换为文件
+      // Paste long text automatically converted to file
       if (pasteLongTextAsFile) {
         const text = event.clipboardData.getData("text/plain");
         if (text.length > pasteLongTextThreshold) {
@@ -501,7 +501,11 @@ function ChatInputInner({
       <div className="mx-auto w-full max-w-3xl px-4 py-4">
         <div
           className={cn(
-            "relative flex flex-col gap-2 rounded-3xl border border-border/60 bg-muted/50 p-2.5 transition-colors focus-within:border-border",
+            // The input area is not a gray box, but a "paper floating on the paper": card background + a stroke + very light shadow.
+            // The old bg-muted/50 is almost the same color as the page background, and the entire input area is visually collapsed; only rely on it when focusing.
+            // The border becomes darker to indicate "you can type", and now there is a clear border in the resting state.
+            "relative flex flex-col gap-2 rounded-[22px] border border-border bg-card/85 p-2.5 shadow-xs backdrop-blur-sm transition-[border-color,box-shadow] duration-[var(--motion-emphasis)] ease-[var(--motion-ease)]",
+            "focus-within:border-primary/35 focus-within:shadow-md",
             dragActive &&
               "border-primary/40 bg-primary/5 ring-2 ring-primary/30",
           )}
@@ -619,7 +623,7 @@ function ChatInputInner({
               }}
             placeholder={placeholder}
             disabled={!ready || disabled}
-            className="min-h-[64px] max-h-[200px] resize-none border-0 bg-transparent dark:bg-transparent p-2 text-sm shadow-none focus-visible:ring-0"
+            className="min-h-[64px] max-h-[200px] resize-none border-0 bg-transparent p-2 text-[15px] leading-6 shadow-none focus-visible:ring-0 dark:bg-transparent"
             rows={2}
           />
           <div className="flex items-center justify-between gap-2">
@@ -718,7 +722,7 @@ function ChatInputInner({
               <ModelList disabled={!canSwitchModel} className="max-w-[120px] sm:max-w-56" />
               <ReasoningPickerButton disabled={!canSwitchModel} />
               <Button
-                aria-label={canStop ? "停止生成" : "发送消息"}
+                aria-label={canStop ? "Stop generating" : "Send message"}
                 title={sendHint}
                 onClick={() => {
                   void handlePrimaryAction();
@@ -726,7 +730,8 @@ function ChatInputInner({
                 disabled={actionDisabled}
                 size="icon"
                 className={cn(
-                  "size-9 shrink-0 rounded-full",
+                  // Main operation: shrink to 95% when pressed, brighten slightly when available. It is the only control in the entire input bar that has scaling.
+                  "size-9 shrink-0 rounded-full transition-transform duration-150 active:scale-95",
                   isGenerating && !submitting
                     ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
                     : "bg-primary text-primary-foreground hover:bg-primary/90",

@@ -11,7 +11,7 @@ import me.rerere.ai.ui.ImageAspectRatio
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
- * 硅基流动 SiliconFlow video generation — an aggregator that fronts many open video models
+ * SiliconFlow video generation — an aggregator that fronts many open video models
  * (`Wan-AI/Wan2.2-*`, `tencent/HunyuanVideo`, …) — on the vendor's native submit/poll API.
  *
  * SiliconFlow is configured as an OpenAI-compatible provider (`https://api.siliconflow.cn/v1`),

@@ -1,0 +1,873 @@
+package me.rerere.rikkalaw.ui.pages.assistant.detail
+
+import me.rerere.ai.provider.Modality
+import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.ArrowRight01
+import me.rerere.hugeicons.stroke.PencilEdit01
+import me.rerere.hugeicons.stroke.Add01
+import me.rerere.hugeicons.stroke.Delete01
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.fastForEach
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import me.rerere.rikkalaw.R
+import me.rerere.rikkalaw.Screen
+import me.rerere.rikkalaw.data.datastore.findModelById
+import me.rerere.rikkalaw.data.model.Assistant
+import me.rerere.rikkalaw.data.model.AssistantMemory
+import me.rerere.rikkalaw.data.db.entity.MemoryFactEntity
+import me.rerere.rikkalaw.data.db.entity.WorkspaceEntity
+import me.rerere.rikkalaw.data.repository.WorkspaceRepository
+import me.rerere.rikkalaw.data.vector.EmbeddingModelFiles
+import me.rerere.rikkalaw.data.vector.EmbeddingReadiness
+import me.rerere.rikkalaw.ui.components.ai.WorkspaceCwdPickerSheet
+import me.rerere.rikkalaw.ui.components.nav.BackButton
+import me.rerere.rikkalaw.ui.components.ui.CardGroup
+import me.rerere.rikkalaw.ui.components.ui.RikkaConfirmDialog
+import me.rerere.rikkalaw.ui.context.LocalNavController
+import me.rerere.rikkalaw.ui.hooks.EditStateContent
+import me.rerere.rikkalaw.ui.hooks.useEditState
+import me.rerere.rikkalaw.ui.theme.CustomColors
+import me.rerere.workspace.WorkspaceStorageArea
+import androidx.compose.ui.platform.LocalContext
+import me.rerere.rikkalaw.data.datastore.SettingsStore
+import me.rerere.rikkalaw.data.vector.LibraryIndexCoordinator
+import me.rerere.rikkalaw.data.vector.MemoryIndexCoordinator
+import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
+import org.koin.core.parameter.parametersOf
+import kotlinx.coroutines.launch
+
+@Composable
+fun AssistantMemoryPage(id: String) {
+    val vm: AssistantDetailVM = koinViewModel(
+        parameters = {
+            parametersOf(id)
+        }
+    )
+    val assistant by vm.assistant.collectAsStateWithLifecycle()
+    val memories by vm.memories.collectAsStateWithLifecycle()
+    val facts by vm.facts.collectAsStateWithLifecycle()
+    val workspaces by vm.workspaces.collectAsStateWithLifecycle()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    Scaffold(
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = {
+                    Text(stringResource(R.string.assistant_page_tab_memory))
+                },
+                navigationIcon = {
+                    BackButton()
+                },
+                scrollBehavior = scrollBehavior,
+                colors = CustomColors.topBarColors,
+            )
+        },
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = CustomColors.topBarColors.containerColor,
+    ) { innerPadding ->
+        AssistantMemoryContent(
+            innerPadding = innerPadding,
+            assistant = assistant,
+            memories = memories,
+            facts = facts,
+            workspaces = workspaces,
+            onUpdateAssistant = { vm.update(it) },
+            onDeleteMemory = { vm.deleteMemory(it) },
+            onDeleteFact = { vm.deleteFact(it) },
+            onAddMemory = { vm.addMemory(it) },
+            onUpdateMemory = { vm.updateMemory(it) }
+        )
+    }
+}
+
+@Composable
+private fun AssistantMemoryContent(
+    innerPadding: PaddingValues,
+    assistant: Assistant,
+    memories: List<AssistantMemory>,
+    facts: List<MemoryFactEntity>,
+    workspaces: List<WorkspaceEntity>,
+    onUpdateAssistant: (Assistant) -> Unit,
+    onAddMemory: (AssistantMemory) -> Unit,
+    onUpdateMemory: (AssistantMemory) -> Unit,
+    onDeleteMemory: (AssistantMemory) -> Unit,
+    onDeleteFact: (Int) -> Unit,
+) {
+    val memoryDialogState = useEditState<AssistantMemory> {
+        if (it.id == 0) {
+            onAddMemory(it)
+        } else {
+            onUpdateMemory(it)
+        }
+    }
+    var pendingDeleteMemory by remember { mutableStateOf<AssistantMemory?>(null) }
+
+    var showTimeReminderIntervalDialog by remember(assistant.id) { mutableStateOf(false) }
+    var timeReminderIntervalInput by remember(assistant.id) { mutableStateOf("") }
+
+    // T-06: the depth-of-memory picker. Only meaningful once the assistant is bound to a
+    // workspace AND cold memory is on — the sheet browses that workspace's files area.
+    var showColdMemoryDirPicker by remember(assistant.id) { mutableStateOf(false) }
+    val coldMemoryWorkspace = workspaces.find { it.id == assistant.workspaceId?.toString() }
+    var showLibraryDirPicker by remember(assistant.id) { mutableStateOf(false) }
+    val libraryWorkspace = workspaces.find { it.id == assistant.workspaceId?.toString() }
+    val workspaceRepository: WorkspaceRepository = koinInject()
+    val scope = rememberCoroutineScope()
+    val navController = LocalNavController.current
+
+    // The knowledge-base and library indexes are synced from here because their switches and
+    // directories live here. The model itself moved to its own settings page (SettingEmbedding):
+    // it is global - one model is resident at a time - not a property of any assistant.
+    val settingsStore: SettingsStore = koinInject()
+    val settings by settingsStore.settingsFlow.collectAsStateWithLifecycle()
+    val memoryIndex: MemoryIndexCoordinator = koinInject()
+    val libraryIndex: LibraryIndexCoordinator = koinInject()
+    val libraryIndexStatus by libraryIndex.status.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    // Whether the model in effect reads pictures itself - the same question the coordinator asks
+    // before choosing a path, so the library's image-summary switch and the behaviour cannot
+    // disagree.
+    val embeddingInstalled = remember(settings.embeddingModelFile, settings.embeddingBackend) {
+        EmbeddingModelFiles.installedFiles(context)
+    }
+    val embeddingReadsImages = EmbeddingReadiness.localModelReadsImages(settings, embeddingInstalled)
+
+    if (showTimeReminderIntervalDialog) {
+        val interval = timeReminderIntervalInput.toIntOrNull()?.takeIf { it > 0 }
+        AlertDialog(
+            onDismissRequest = { showTimeReminderIntervalDialog = false },
+            title = { Text(stringResource(R.string.assistant_page_time_reminder_interval)) },
+            text = {
+                TextField(
+                    value = timeReminderIntervalInput,
+                    onValueChange = { timeReminderIntervalInput = it },
+                    label = { Text(stringResource(R.string.assistant_page_time_reminder_interval_label)) },
+                    supportingText = { Text(stringResource(R.string.assistant_page_time_reminder_interval_hint)) },
+                    isError = interval == null,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = interval != null,
+                    onClick = {
+                        interval?.let {
+                            onUpdateAssistant(assistant.copy(timeReminderIntervalMinutes = it))
+                        }
+                        showTimeReminderIntervalDialog = false
+                    },
+                ) {
+                    Text(stringResource(R.string.assistant_page_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimeReminderIntervalDialog = false }) {
+                    Text(stringResource(R.string.assistant_page_cancel))
+                }
+            },
+        )
+    }
+
+    // Memory dialog box
+    memoryDialogState.EditStateContent { memory, update ->
+        AlertDialog(
+            onDismissRequest = {
+                memoryDialogState.dismiss()
+            },
+            title = {
+                Text(stringResource(R.string.assistant_page_manage_memory_title))
+            },
+            text = {
+                TextField(
+                    value = memory.content,
+                    onValueChange = {
+                        update(memory.copy(content = it))
+                    },
+                    label = {
+                        Text(stringResource(R.string.assistant_page_manage_memory_title))
+                    },
+                    minLines = 2,
+                    maxLines = 8
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        memoryDialogState.confirm()
+                    }
+                ) {
+                    Text(stringResource(R.string.assistant_page_save))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        memoryDialogState.dismiss()
+                    }
+                ) {
+                    Text(stringResource(R.string.assistant_page_cancel))
+                }
+            }
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+            .padding(innerPadding)
+            .imePadding(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        CardGroup {
+            item(
+                headlineContent = { Text(stringResource(R.string.assistant_page_memory)) },
+                supportingContent = {
+                    Text(
+                        text = stringResource(R.string.assistant_page_memory_desc),
+                    )
+                },
+                trailingContent = {
+                    Switch(
+                        checked = assistant.enableMemory,
+                        onCheckedChange = {
+                            onUpdateAssistant(
+                                assistant.copy(
+                                    enableMemory = it
+                                )
+                            )
+                        }
+                    )
+                }
+            )
+            item(
+                headlineContent = { Text(stringResource(R.string.assistant_page_global_memory)) },
+                supportingContent = {
+                    Text(
+                        text = stringResource(R.string.assistant_page_global_memory_desc),
+                    )
+                },
+                trailingContent = {
+                    Switch(
+                        checked = assistant.useGlobalMemory,
+                        onCheckedChange = {
+                            onUpdateAssistant(
+                                assistant.copy(
+                                    useGlobalMemory = it
+                                )
+                            )
+                        },
+                        enabled = assistant.enableMemory
+                    )
+                }
+            )
+            item(
+                headlineContent = { Text(stringResource(R.string.assistant_page_recent_chats)) },
+                supportingContent = {
+                    Text(
+                        text = stringResource(R.string.assistant_page_recent_chats_desc),
+                    )
+                },
+                trailingContent = {
+                    Switch(
+                        checked = assistant.enableRecentChatsReference,
+                        onCheckedChange = {
+                            onUpdateAssistant(
+                                assistant.copy(
+                                    enableRecentChatsReference = it
+                                )
+                            )
+                        }
+                    )
+                }
+            )
+        }
+
+        CardGroup {
+            item(
+                headlineContent = { Text(stringResource(R.string.assistant_page_cold_memory)) },
+                supportingContent = { Text(stringResource(R.string.assistant_page_cold_memory_desc)) },
+                trailingContent = {
+                    Switch(
+                        checked = assistant.coldMemoryEnabled,
+                        onCheckedChange = { enabled ->
+                            // The app used to leave the directory entirely to the user, but the
+                            // picker could only select a folder that already existed and offered
+                            // no way to make one — so cold memory could not actually be set up.
+                            // Seed a default directory and create it, so flipping the switch just
+                            // works; the picker is still there to change it.
+                            val workspace = coldMemoryWorkspace
+                            val updated = if (enabled && assistant.coldMemoryDir == null && workspace != null) {
+                                assistant.copy(
+                                    coldMemoryEnabled = true,
+                                    coldMemoryDir = DEFAULT_COLD_MEMORY_DIR_ABSOLUTE,
+                                )
+                            } else {
+                                assistant.copy(coldMemoryEnabled = enabled)
+                            }
+                            onUpdateAssistant(updated)
+                            // Create the seeded directory only on the way in, matching where it is
+                            // seeded: flipping the switch off should not create anything.
+                            if (enabled && workspace != null && assistant.coldMemoryDir == null) {
+                                scope.launch {
+                                    runCatching {
+                                        workspaceRepository.createDirectory(
+                                            workspace.id,
+                                            WorkspaceStorageArea.FILES,
+                                            DEFAULT_COLD_MEMORY_DIR_RELATIVE,
+                                        )
+                                    }
+                                }
+                            }
+                            // Turning it on is the moment to build the index, not some later
+                            // conversation: waiting for one leaves the user looking at a
+                            // "not indexed yet" row, rebuilding by hand and wondering whether the
+                            // feature works at all.
+                            memoryIndex.requestSync(updated, minIntervalMs = 0L)
+                        }
+                    )
+                }
+            )
+            if (assistant.coldMemoryEnabled) {
+                if (coldMemoryWorkspace == null) {
+                    item(
+                        headlineContent = {
+                            Text(stringResource(R.string.assistant_page_cold_memory_no_workspace))
+                        },
+                        supportingContent = {
+                            Text(stringResource(R.string.assistant_page_cold_memory_no_workspace_desc))
+                        },
+                    )
+                } else {
+                    item(
+                        headlineContent = { Text(stringResource(R.string.assistant_page_cold_memory_dir)) },
+                        supportingContent = {
+                            Text(
+                                text = assistant.coldMemoryDir
+                                    ?: stringResource(R.string.assistant_page_cold_memory_dir_unset)
+                            )
+                        },
+                        trailingContent = {
+                            Icon(
+                                imageVector = HugeIcons.ArrowRight01,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        onClick = { showColdMemoryDirPicker = true },
+                    )
+                }
+            }
+        }
+
+        // RikkaLaw P4 — the file library. Sits next to cold memory because it is the same kind of
+        // thing: a directory the user points at, indexed in the background, searched by meaning.
+        // What differs is what it will read, and that is why the directory is picked explicitly
+        // rather than assumed - a workspace can hold anything.
+        CardGroup {
+            item(
+                headlineContent = { Text(stringResource(R.string.assistant_page_library)) },
+                supportingContent = { Text(stringResource(R.string.assistant_page_library_desc)) },
+                trailingContent = {
+                    Switch(
+                        checked = assistant.libraryEnabled,
+                        onCheckedChange = { enabled ->
+                            // Seeded and created exactly like cold memory, for the same reason: a
+                            // picker that can only select an existing folder would leave the
+                            // feature impossible to switch on.
+                            val workspace = libraryWorkspace
+                            val seed = enabled && assistant.libraryDir.isBlank() && workspace != null
+                            val updated = if (seed) {
+                                assistant.copy(
+                                    libraryEnabled = true,
+                                    libraryDir = DEFAULT_LIBRARY_DIR_ABSOLUTE,
+                                )
+                            } else {
+                                assistant.copy(libraryEnabled = enabled)
+                            }
+                            onUpdateAssistant(updated)
+                            if (seed && workspace != null) {
+                                scope.launch {
+                                    runCatching {
+                                        workspaceRepository.createDirectory(
+                                            workspace.id,
+                                            WorkspaceStorageArea.FILES,
+                                            DEFAULT_LIBRARY_DIR_RELATIVE,
+                                        )
+                                    }
+                                }
+                            }
+                            // Same as cold memory: switching it on is the moment to build, not some
+                            // later conversation.
+                            libraryIndex.requestSync(updated, minIntervalMs = 0L)
+                        }
+                    )
+                }
+            )
+            if (assistant.libraryEnabled) {
+                if (libraryWorkspace == null) {
+                    item(
+                        headlineContent = {
+                            Text(stringResource(R.string.assistant_page_library_no_workspace))
+                        },
+                        supportingContent = {
+                            Text(stringResource(R.string.assistant_page_library_no_workspace_desc))
+                        },
+                    )
+                } else {
+                    item(
+                        headlineContent = { Text(stringResource(R.string.assistant_page_library_dir)) },
+                        supportingContent = {
+                            Text(
+                                text = assistant.libraryDir.ifBlank {
+                                    DEFAULT_LIBRARY_DIR_ABSOLUTE
+                                }
+                            )
+                        },
+                        trailingContent = {
+                            Icon(
+                                imageVector = HugeIcons.ArrowRight01,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        onClick = { showLibraryDirPicker = true },
+                    )
+                    val visionModel = settings.findModelById(settings.ocrModelId)
+                    val visionCanSee =
+                        visionModel?.inputModalities?.contains(Modality.IMAGE) == true
+                    item(
+                        headlineContent = {
+                            Text(stringResource(R.string.assistant_page_library_image_summary))
+                        },
+                        supportingContent = {
+                            val name = visionModel?.displayName?.ifBlank { visionModel.modelId }.orEmpty()
+                            Text(
+                                when {
+                                    // Redundant while the embedding model reads images itself:
+                                    // the picture is indexed as a picture, and a description
+                                    // could only add a worse answer next to a better one.
+                                    embeddingReadsImages -> stringResource(
+                                        R.string.assistant_page_library_image_summary_not_needed
+                                    )
+
+                                    visionModel == null -> stringResource(
+                                        R.string.assistant_page_library_image_summary_no_model
+                                    )
+
+                                    !visionCanSee -> stringResource(
+                                        R.string.assistant_page_library_image_summary_not_vision,
+                                        name,
+                                    )
+
+                                    settings.libraryImageSummary -> stringResource(
+                                        R.string.assistant_page_library_image_summary_on,
+                                        name,
+                                    )
+
+                                    else -> stringResource(
+                                        R.string.assistant_page_library_image_summary_off,
+                                        name,
+                                    )
+                                }
+                            )
+                        },
+                        trailingContent = {
+                            Switch(
+                                checked = settings.libraryImageSummary && visionCanSee,
+                                enabled = visionCanSee && !embeddingReadsImages,
+                                onCheckedChange = { on ->
+                                    scope.launch {
+                                        settingsStore.update { it.copy(libraryImageSummary = on) }
+                                    }
+                                    // Turned on, the pictures already in the library are worth
+                                    // describing now rather than in five minutes.
+                                    libraryIndex.requestSync(assistant, minIntervalMs = 0L)
+                                },
+                            )
+                        },
+                    )
+                    item(
+                        headlineContent = { Text(stringResource(R.string.assistant_page_library_index)) },
+                        supportingContent = {
+                            val report = libraryIndexStatus.lastReport
+                            Text(
+                                when {
+                                    libraryIndexStatus.running -> stringResource(
+                                        R.string.assistant_page_index_running
+                                    )
+
+                                    libraryIndexStatus.lastError != null -> stringResource(
+                                        R.string.assistant_page_index_error,
+                                        libraryIndexStatus.lastError.orEmpty(),
+                                    )
+
+                                    report != null -> stringResource(
+                                        R.string.assistant_page_library_index_report,
+                                        report.indexedTotal,
+                                        report.candidates,
+                                        report.deferred,
+                                    )
+
+                                    else -> stringResource(R.string.assistant_page_library_index_idle)
+                                }
+                            )
+                        },
+                        trailingContent = {
+                            TextButton(
+                                onClick = { libraryIndex.requestSync(assistant, minIntervalMs = 0L) },
+                                enabled = !libraryIndexStatus.running &&
+                                    assistant.libraryEnabled && libraryWorkspace != null,
+                            ) {
+                                Text(stringResource(R.string.assistant_page_index_rebuild_action))
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
+        // The model itself is global, so it has its own settings page now; what remains here is
+        // the way in, shown next to the knowledge base it feeds.
+        CardGroup {
+            item(
+                onClick = { navController.navigate(Screen.SettingEmbedding) },
+                headlineContent = { Text(stringResource(R.string.assistant_page_embedding_entry)) },
+                supportingContent = { Text(stringResource(R.string.assistant_page_embedding_entry_desc)) },
+                trailingContent = {
+                    Icon(
+                        imageVector = HugeIcons.ArrowRight01,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+            )
+        }
+
+
+        CardGroup {
+            item(
+                headlineContent = { Text(stringResource(R.string.assistant_page_time_reminder)) },
+                supportingContent = {
+                    Text(
+                        text = stringResource(R.string.assistant_page_time_reminder_desc),
+                    )
+                },
+                trailingContent = {
+                    Switch(
+                        checked = assistant.enableTimeReminder,
+                        onCheckedChange = {
+                            onUpdateAssistant(
+                                assistant.copy(
+                                    enableTimeReminder = it
+                                )
+                            )
+                        }
+                    )
+                }
+            )
+            if (assistant.enableTimeReminder) {
+                item(
+                    headlineContent = { Text(stringResource(R.string.assistant_page_time_reminder_interval)) },
+                    supportingContent = { Text(stringResource(R.string.assistant_page_time_reminder_interval_desc)) },
+                    trailingContent = { Text(stringResource(R.string.assistant_page_time_reminder_interval_value, assistant.timeReminderIntervalMinutes)) },
+                    onClick = {
+                        timeReminderIntervalInput = assistant.timeReminderIntervalMinutes.toString()
+                        showTimeReminderIntervalDialog = true
+                    },
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.assistant_page_manage_memory_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier
+                    .padding(bottom = 8.dp)
+                    .align(Alignment.CenterStart)
+            )
+
+            IconButton(
+                onClick = {
+                    memoryDialogState.open(AssistantMemory(0, ""))
+                },
+                modifier = Modifier.align(Alignment.CenterEnd)
+            ) {
+                Icon(
+                    imageVector = HugeIcons.Add01,
+                    contentDescription = null
+                )
+            }
+        }
+
+        memories.fastForEach { memory ->
+            key(memory.id) {
+                MemoryItem(
+                    memory = memory,
+                    onEditMemory = {
+                        memoryDialogState.open(it)
+                    },
+                    onDeleteMemory = {
+                        pendingDeleteMemory = it
+                    }
+                )
+            }
+        }
+
+        // Facts are extracted from compaction summaries, never typed by the user, so this list
+        // is read-only except for delete: rewriting a triple by hand would break the
+        // (subject, predicate) identity the supersede logic depends on.
+        Text(
+            text = stringResource(R.string.assistant_page_facts_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(top = 24.dp, bottom = 4.dp),
+        )
+        Text(
+            text = stringResource(R.string.assistant_page_facts_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+        if (facts.isEmpty()) {
+            Text(
+                text = stringResource(R.string.assistant_page_facts_empty),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
+        facts.fastForEach { fact ->
+            key(fact.id) {
+                FactItem(fact = fact, onDelete = { onDeleteFact(fact.id) })
+            }
+        }
+    }
+
+    if (showColdMemoryDirPicker && coldMemoryWorkspace != null) {
+        WorkspaceCwdPickerSheet(
+            workspaceId = coldMemoryWorkspace.id,
+            currentCwd = assistant.coldMemoryDir,
+            onSelectCwd = { selected ->
+                val updated = assistant.copy(coldMemoryDir = selected)
+                onUpdateAssistant(updated)
+                // Where the documents are is part of what the index is of: a new directory has
+                // never been indexed, so this is a first build rather than a refresh.
+                memoryIndex.requestSync(updated, minIntervalMs = 0L)
+            },
+            onDismiss = { showColdMemoryDirPicker = false },
+        )
+    }
+
+    if (showLibraryDirPicker && libraryWorkspace != null) {
+        WorkspaceCwdPickerSheet(
+            workspaceId = libraryWorkspace.id,
+            currentCwd = assistant.libraryDir.ifBlank { DEFAULT_LIBRARY_DIR_ABSOLUTE },
+            onSelectCwd = { selected ->
+                // The picker's reset button hands back null, and for this field that means the
+                // default directory - not "the workspace root", which arrives as "/workspace".
+                val updated = assistant.copy(libraryDir = selected.orEmpty())
+                onUpdateAssistant(updated)
+                // Where the files are is part of what the index is of: a different directory has
+                // never been indexed, so this is a first build rather than a refresh.
+                libraryIndex.requestSync(updated, minIntervalMs = 0L)
+            },
+            onDismiss = { showLibraryDirPicker = false },
+        )
+    }
+
+    RikkaConfirmDialog(
+        show = pendingDeleteMemory != null,
+        title = stringResource(R.string.confirm_delete),
+        confirmText = stringResource(R.string.confirm),
+        dismissText = stringResource(R.string.cancel),
+        onConfirm = {
+            pendingDeleteMemory?.let(onDeleteMemory)
+            pendingDeleteMemory = null
+        },
+        onDismiss = { pendingDeleteMemory = null },
+        text = {
+            Text(
+                text = pendingDeleteMemory?.content.orEmpty(),
+                maxLines = 8,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    )
+}
+
+/** Human label for a `MemoryKind` wire value; unknown kinds read as "note". */
+@Composable
+private fun memoryKindLabel(kind: String): String = stringResource(
+    when (kind) {
+        "preference" -> R.string.memory_kind_preference
+        "fact" -> R.string.memory_kind_fact
+        "plan" -> R.string.memory_kind_plan
+        "state" -> R.string.memory_kind_state
+        else -> R.string.memory_kind_note
+    }
+)
+
+/** One extracted fact: the triple reads as "subject · predicate" over the object value. */
+@Composable
+private fun FactItem(
+    fact: MemoryFactEntity,
+    onDelete: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CustomColors.cardColorsOnSurfaceContainer,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = "${fact.subject} · ${fact.predicate}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = fact.objectValue,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            IconButton(onClick = onDelete) {
+                Icon(HugeIcons.Delete01, stringResource(R.string.assistant_page_delete))
+            }
+        }
+    }
+}
+
+@Composable
+private fun MemoryItem(
+    memory: AssistantMemory,
+    onEditMemory: (AssistantMemory) -> Unit,
+    onDeleteMemory: (AssistantMemory) -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CustomColors.cardColorsOnSurfaceContainer
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = memoryKindLabel(memory.kind),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    if (memory.validTo != null) {
+                        // Kept visible rather than hidden: the user needs to see what stopped
+                        // being sent, or "why doesn't it remember X" has no answer.
+                        Text(
+                            text = stringResource(R.string.assistant_page_memory_expired),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+                Text(
+                    text = memory.content,
+                    maxLines = 5,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            IconButton(
+                onClick = { onEditMemory(memory) }
+            ) {
+                Icon(HugeIcons.PencilEdit01, null)
+            }
+            IconButton(
+                onClick = { onDeleteMemory(memory) }
+            ) {
+                Icon(
+                    HugeIcons.Delete01,
+                    stringResource(R.string.assistant_page_delete)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Where cold memory goes when the user turns the feature on without having picked a directory.
+ * `<workspace>/memory` inside the files area — the same form the picker writes
+ * ("/workspace/memory") and the relative form the repository methods take ("memory").
+ */
+// Must stay in step with WorkspaceLibraryRules.DEFAULT_DIR: this one seeds the field, that one
+// resolves a blank field, and the two disagreeing would send the index somewhere the UI never
+// showed.
+private const val DEFAULT_LIBRARY_DIR_ABSOLUTE = "/workspace/library"
+private const val DEFAULT_LIBRARY_DIR_RELATIVE = "library"
+private const val DEFAULT_COLD_MEMORY_DIR_ABSOLUTE = "/workspace/memory"
+private const val DEFAULT_COLD_MEMORY_DIR_RELATIVE = "memory"

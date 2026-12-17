@@ -1,5 +1,6 @@
 package me.rerere.ai.util
 
+import me.rerere.ai.AppBranding
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -26,7 +27,7 @@ fun List<CustomHeader>.toHeaders(): Headers {
     }.build()
 }
 
-// 提供商级别的请求头优先级最低，会被请求级别(助手/模型)的同名请求头覆盖
+// Provider-level request headers have the lowest priority and will be overridden by request-level (assistant/model) request headers with the same name.
 fun ProviderSetting.mergeCustomHeaders(headers: List<CustomHeader> = emptyList()): Headers {
     val providerHeaders = customHeaders.filter { header ->
         headers.none { it.name.equals(header.name, ignoreCase = true) }
@@ -43,7 +44,7 @@ fun Request.Builder.configureReferHeaders(url: String): Request.Builder {
 
         "openrouter.ai" -> {
             this
-                .addHeader("X-Title", "RikkaHub")
+                .addHeader("X-Title", AppBranding.name)
                 .addHeader("HTTP-Referer", "https://rikka-ai.com")
         }
 
@@ -73,15 +74,15 @@ fun JsonObject.mergeCustomBody(bodies: List<CustomBody>): JsonObject {
     val content = toMutableMap()
     bodies.forEach { body ->
         if (body.key.isNotBlank()) {
-            // 如果已存在相同键且两者都是JsonObject，则需要递归合并
+            // If the same key already exists and both are JsonObject, you need to merge recursively
             val existingValue = content[body.key]
             val newValue = body.value
 
             if (existingValue is JsonObject && newValue is JsonObject) {
-                // 递归合并两个JsonObject
+                // Recursively merge two JsonObjects
                 content[body.key] = mergeJsonObjects(existingValue, newValue)
             } else {
-                // 直接替换或添加
+                // Directly replace or add
                 content[body.key] = newValue
             }
         }
@@ -90,7 +91,7 @@ fun JsonObject.mergeCustomBody(bodies: List<CustomBody>): JsonObject {
 }
 
 /**
- * 递归合并两个JsonObject
+ * Recursively merge two JsonObjects
  */
 private fun mergeJsonObjects(base: JsonObject, overlay: JsonObject): JsonObject {
     val result = base.toMutableMap()
@@ -99,10 +100,10 @@ private fun mergeJsonObjects(base: JsonObject, overlay: JsonObject): JsonObject 
         val baseValue = result[key]
 
         result[key] = if (baseValue is JsonObject && value is JsonObject) {
-            // 如果两者都是JsonObject，递归合并
+            // If both are JsonObject, merge recursively
             mergeJsonObjects(baseValue, value)
         } else {
-            // 否则使用新值替换旧值
+            // Otherwise replace the old value with the new value
             value
         }
     }
