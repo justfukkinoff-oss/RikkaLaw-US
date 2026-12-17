@@ -1,5 +1,6 @@
 package me.rerere.rikkalaw.ui.pages.projects
 
+import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -14,6 +15,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.rerere.rikkalaw.data.datastore.SettingsStore
+import me.rerere.rikkalaw.data.vector.EmbeddingModelFiles
+import me.rerere.rikkalaw.data.vector.EmbeddingReadiness
 import me.rerere.rikkalaw.legal.rag.IngestProgress
 import me.rerere.rikkalaw.legal.rag.LegalDocument
 import me.rerere.rikkalaw.legal.rag.LegalIndex
@@ -22,7 +25,6 @@ import me.rerere.rikkalaw.legal.rag.LegalProject
 import me.rerere.rikkalaw.legal.rag.LegalRetriever
 import me.rerere.rikkalaw.legal.rag.SearchHit
 import me.rerere.rikkalaw.legal.rag.SearchMode
-import me.rerere.rikkalaw.legal.rag.resolveSlot
 
 class ProjectsVM(
     private val index: LegalIndex,
@@ -30,6 +32,7 @@ class ProjectsVM(
     private val retriever: LegalRetriever,
     private val settingsStore: SettingsStore,
     private val ocr: me.rerere.rikkalaw.legal.rag.LegalOcr,
+    private val context: Context,
 ) : ViewModel() {
 
     /** docId -> (done, total) pages while OCR runs. */
@@ -63,7 +66,13 @@ class ProjectsVM(
     val searchResults: StateFlow<List<SearchHit>?> = _searchResults.asStateFlow()
 
     val embeddingModelLabel: StateFlow<String?> = settingsStore.settingsFlow
-        .map { it.resolveSlot(it.embeddingModelId)?.label }
+        .map { current ->
+            val installed = EmbeddingModelFiles.installedFiles(context)
+            if (!EmbeddingReadiness.isReady(current, installed)) return@map null
+            EmbeddingReadiness.label(current).ifBlank {
+                EmbeddingReadiness.localModelFile(current, installed) ?: "Installed (automatic)"
+            }
+        }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     init {
@@ -141,7 +150,7 @@ class ProjectsVM(
 
     fun embedNow(projectId: String) {
         if (embeddingModelLabel.value == null) {
-            _messages.value = "Select an embedding model in Settings → Models first"
+            _messages.value = "Select or install an embedding model in Settings → Embedding first"
             return
         }
         ingestor.scheduleProjectEmbedding(projectId)

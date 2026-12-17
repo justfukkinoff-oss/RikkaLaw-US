@@ -18,6 +18,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -25,14 +27,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import me.rerere.rikkalaw.R
 import me.rerere.rikkalaw.data.datastore.Settings
+import me.rerere.rikkalaw.data.vector.EmbeddingModelFiles
+import me.rerere.rikkalaw.data.vector.EmbeddingReadiness
 import me.rerere.rikkalaw.legal.rag.EmbedStatus
 import me.rerere.rikkalaw.legal.rag.IngestProgress
 import me.rerere.rikkalaw.legal.rag.LIBRARY_PROJECT_ID
 import me.rerere.rikkalaw.legal.rag.LegalDocument
 import me.rerere.rikkalaw.legal.rag.LegalIndex
 import me.rerere.rikkalaw.legal.rag.LegalIngestor
-import me.rerere.rikkalaw.legal.rag.resolveSlot
 
 /**
  * Live view of the Library project's index, so an upload from the Files area is never a
@@ -112,7 +116,15 @@ fun LibraryIndexPanel(
     modifier: Modifier = Modifier,
 ) {
     val docs = snapshot.docs
-    val embeddingLabel = settings.resolveSlot(settings.embeddingModelId)?.label
+    val context = LocalContext.current
+    val installed = EmbeddingModelFiles.installedFiles(context)
+    val embeddingReady = EmbeddingReadiness.isReady(settings, installed)
+    val embeddingLabel = if (embeddingReady) {
+        EmbeddingReadiness.label(settings).ifBlank {
+            EmbeddingReadiness.localModelFile(settings, installed)
+                ?: stringResource(R.string.setting_page_embedding_model_ready_auto)
+        }
+    } else null
     val embedded = docs.count { it.embedStatus == EmbedStatus.DONE }
     val pending = docs.count { it.embedStatus == EmbedStatus.PENDING }
     val failed = docs.count { it.embedStatus == EmbedStatus.FAILED || it.embedStatus == EmbedStatus.PARTIAL }
@@ -139,7 +151,7 @@ fun LibraryIndexPanel(
             )
             Text(
                 if (embeddingLabel != null) "Embedding model: $embeddingLabel"
-                else "No embedding model selected. Documents are still searchable by keyword, exact phrase and citation, but not by meaning.",
+                else "No embedding model set up. Choose one in Settings → Embedding. Documents are still searchable by keyword, exact phrase and citation, but not by meaning.",
                 style = MaterialTheme.typography.bodySmall,
                 color = if (embeddingLabel != null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
             )
@@ -171,7 +183,7 @@ fun LibraryIndexPanel(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (unindexedCount > 0) TextButton(onClick = onIndexMissing) { Text("Index $unindexedCount file(s)") }
                 if (embeddingLabel != null && (notEmbedded + failed) > 0) TextButton(onClick = onRetryEmbedding) { Text("Embed now") }
-                if (embeddingLabel == null) TextButton(onClick = onOpenModels) { Text("Choose model") }
+                if (embeddingLabel == null) TextButton(onClick = onOpenModels) { Text("Choose embedding model") }
                 TextButton(onClick = onOpenProjects) { Text("Open Projects") }
             }
         }

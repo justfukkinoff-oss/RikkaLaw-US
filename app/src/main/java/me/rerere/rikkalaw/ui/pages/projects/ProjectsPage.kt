@@ -226,7 +226,7 @@ fun ProjectDetailPage(projectId: String, vm: ProjectsVM = koinViewModel()) {
                             Column(Modifier.weight(1f)) {
                                 Text("Auto-embed uploads", style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    embedModel?.let { "Model: $it" } ?: "No embedding model selected (Settings → Models). Keyword and exact search still work.",
+                                    embedModel?.let { "Model: $it" } ?: "No embedding model set up (Settings → Embedding). Keyword and exact search still work.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

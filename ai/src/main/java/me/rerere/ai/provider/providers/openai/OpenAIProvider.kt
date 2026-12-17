@@ -31,6 +31,7 @@ import me.rerere.ai.provider.applyApiRoute
 import me.rerere.ai.provider.TextGenerationResult
 import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.provider.VideoGenerationParams
+import me.rerere.ai.registry.ModelRegistry
 import me.rerere.ai.ui.ImageAspectRatio
 import me.rerere.ai.ui.ImageGenerationItem
 import me.rerere.ai.ui.StreamChunk
@@ -158,14 +159,19 @@ class OpenAIProvider(
                     // The catalog labels these as embeddings; they are late-interaction
                     // rerankers, not single-vector embedding models.
                     if (base.isJinaEmbeddings() && id.startsWith("jina-colbert-")) return@mapNotNull null
+                    val type = if (base.isJinaEmbeddings() &&
+                        (modelObj["output_modalities"] as? JsonArray)?.any {
+                            (it as? JsonPrimitive)?.contentOrNull == "embeddings"
+                        } == true
+                    ) ModelType.EMBEDDING else guessModelTypeFromId(id)
                     Model(
                         modelId = id,
                         displayName = id,
-                        type = if (base.isJinaEmbeddings() &&
-                            (modelObj["output_modalities"] as? JsonArray)?.any {
-                                (it as? JsonPrimitive)?.contentOrNull == "embeddings"
-                            } == true
-                        ) ModelType.EMBEDDING else guessModelTypeFromId(id),
+                        type = type,
+                        inputModalities = ModelRegistry.MODEL_INPUT_MODALITIES.getData(id),
+                        outputModalities = ModelRegistry.MODEL_OUTPUT_MODALITIES.getData(id),
+                        abilities = ModelRegistry.MODEL_ABILITIES.getData(id),
+                        contextLength = ModelRegistry.MODEL_CONTEXT_LENGTH.getData(id),
                     )
                 }
             }

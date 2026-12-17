@@ -17,6 +17,7 @@ import me.rerere.ai.ui.UIMessagePart
 import me.rerere.common.cache.LruCache
 import me.rerere.common.cache.SingleFileCacheStore
 import me.rerere.rikkalaw.R
+import me.rerere.rikkalaw.data.ai.withImageInput
 import me.rerere.rikkalaw.data.datastore.SettingsStore
 import me.rerere.rikkalaw.data.datastore.findModelById
 import me.rerere.rikkalaw.runtime.findProvider
@@ -125,6 +126,7 @@ object OcrTransformer : InputMessageTransformer, KoinComponent {
 
         val settings = get<SettingsStore>().settingsFlow.value
         val model = settings.findModelById(settings.ocrModelId) ?: return "[Image]"
+        val requestModel = model.withImageInput()
         val providerSetting = model.findProvider(settings.providers) ?: return "[Image]"
         val provider = get<ProviderManager>().getProviderByType(providerSetting)
         val result = withTimeoutOrNull(OCR_TIMEOUT_MS) {
@@ -138,7 +140,7 @@ object OcrTransformer : InputMessageTransformer, KoinComponent {
                     )
                 ),
                 params = TextGenerationParams(
-                    model = model,
+                    model = requestModel,
                     customHeaders = model.customHeaders,
                     customBody = model.customBodies,
                 ),
@@ -189,6 +191,7 @@ object OcrTransformer : InputMessageTransformer, KoinComponent {
         val settings = get<SettingsStore>().settingsFlow.value
         val model = settings.findModelById(settings.ocrModelId)
             ?: throw IllegalStateException("no vision model is configured")
+        val requestModel = model.withImageInput()
         val providerSetting = model.findProvider(settings.providers)
             ?: throw IllegalStateException("the vision model's provider is gone")
 
@@ -204,7 +207,7 @@ object OcrTransformer : InputMessageTransformer, KoinComponent {
                     )
                 ),
                 params = TextGenerationParams(
-                    model = model,
+                    model = requestModel,
                     customHeaders = model.customHeaders,
                     customBody = model.customBodies,
                 ),

@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import me.rerere.rikkalaw.data.datastore.SettingsStore
+import me.rerere.rikkalaw.data.vector.EmbeddingService
 
 private const val TAG = "LegalRetriever"
 
@@ -46,7 +47,7 @@ data class QuoteCheck(
 class LegalRetriever(
     private val index: LegalIndex,
     private val settingsStore: SettingsStore,
-    private val embeddings: EmbeddingClient,
+    private val embeddings: EmbeddingService,
     private val reranker: RerankClient,
 ) {
     data class Query(
@@ -92,15 +93,17 @@ class LegalRetriever(
         }
 
         suspend fun runSemantic() {
-            val slot = settings.resolveSlot(settings.embeddingModelId)
-            if (slot == null) {
-                notes += "semantic search skipped: no embedding model selected"
+            val model = runCatching { embeddings.ensureLoaded() }
+                .onFailure { notes += "semantic search unavailable: ${it.message}" }
+                .getOrNull()
+            if (model == null) {
+                notes += "semantic search skipped: no embedding model set up"
                 return
             }
-            val qv = runCatching { embeddings.embed(slot, listOf(q.text), EmbedRole.QUERY).first() }
+            val qv = runCatching { embeddings.embedQuery(q.text) }
                 .onFailure { notes += "semantic search failed: ${it.message}" }
                 .getOrNull() ?: return
-            val hits = index.semantic(qv, slot.embeddingIndexKey, q.projectIds, q.docIds, pool)
+            val hits = index.semantic(qv, model.modelId, q.projectIds, q.docIds, pool)
             if (hits.isEmpty()) notes += "no matching vectors for the selected model (embed pending documents or re-embed after a model change)"
             rankings["semantic"] = hits.map { it.first }
         }

@@ -21,6 +21,10 @@ import me.rerere.document.EpubParser
 import me.rerere.document.PdfParser
 import me.rerere.document.PptxParser
 import me.rerere.rikkalaw.data.datastore.SettingsStore
+import me.rerere.rikkalaw.data.vector.ChunkSpec
+import me.rerere.rikkalaw.data.vector.EmbeddingModelFiles
+import me.rerere.rikkalaw.data.vector.EmbeddingReadiness
+import me.rerere.rikkalaw.data.vector.EmbeddingService
 import org.jsoup.Jsoup
 import java.io.File
 import java.security.MessageDigest
@@ -28,7 +32,6 @@ import kotlin.uuid.Uuid
 
 private const val TAG = "LegalIngestor"
 private const val EMBED_BATCH = 16
-private const val EMBED_MAX_CHARS = 6_000
 
 /** Live status of a document going through ingestion / embedding, for the Projects UI. */
 data class IngestProgress(
@@ -53,7 +56,7 @@ class LegalIngestor(
     private val context: Context,
     private val index: LegalIndex,
     private val settingsStore: SettingsStore,
-    private val embeddings: EmbeddingClient,
+    private val embeddings: EmbeddingService,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val embedLock = Mutex()
@@ -72,10 +75,12 @@ class LegalIngestor(
         // embedded or were cut off mid-run are picked up, so a failing model does not loop.
         scope.launch {
             settingsStore.settingsFlow
-                .map { it.resolveSlot(it.embeddingModelId)?.label }
+                .map { it ->
+                    EmbeddingReadiness.isReady(it, EmbeddingModelFiles.installedFiles(context))
+                }
                 .distinctUntilChanged()
-                .collect { label ->
-                    if (label == null) return@collect
+                .collect { ready ->
+                    if (!ready) return@collect
                     runCatching {
                         index.listProjects().filter { it.autoEmbed }.forEach { p ->
                             index.listDocuments(p.id)
@@ -284,13 +289,15 @@ class LegalIngestor(
     /** Embed every not-yet-embedded chunk of [docId]. Serialized so batches don't fight for rate limits. */
     suspend fun embedDocument(docId: Long) = embedLock.withLock {
         val doc = index.getDocument(docId) ?: return@withLock
-        val slot = settingsStore.settingsFlow.value.resolveSlot(settingsStore.settingsFlow.value.embeddingModelId)
+        val active = embeddings.ensureLoaded()
         val key = "doc:$docId"
-        if (slot == null) {
-            index.setEmbedStatus(docId, EmbedStatus.NONE, "No embedding model selected (Settings → Models → Embedding)")
+        if (active == null) {
+            index.setEmbedStatus(docId, EmbedStatus.NONE, "No embedding model set up (Settings → Embedding)")
             report(key, IngestProgress(docId, doc.title, IngestProgress.Stage.DONE))
             return@withLock
         }
+        val modelKey = active.modelId
+        val maxChars = ChunkSpec.maxCharsFor(active.contextTokens)
         val total = index.countChunks(docId)
         index.setEmbedStatus(docId, EmbedStatus.PENDING)
         report(key, IngestProgress(docId, doc.title, IngestProgress.Stage.EMBEDDING, index.countChunks(docId, embeddedOnly = true), total))
@@ -304,10 +311,10 @@ class LegalIngestor(
                         if (c.heading.isNotBlank()) append(" — ").append(c.heading)
                         append(" (p. ").append(c.pageStart).append(")\n")
                         append(c.text)
-                    }.take(EMBED_MAX_CHARS)
+                    }.take(maxChars)
                 }
-                val vectors = embeddings.embed(slot, inputs, EmbedRole.DOCUMENT)
-                index.storeEmbeddings(batch.map { it.id }.zip(vectors), slot.embeddingIndexKey)
+                val vectors = embeddings.embedDocuments(inputs)
+                index.storeEmbeddings(batch.map { it.id }.zip(vectors), modelKey)
                 val done = index.countChunks(docId, embeddedOnly = true)
                 report(key, IngestProgress(docId, doc.title, IngestProgress.Stage.EMBEDDING, done, total))
             }
