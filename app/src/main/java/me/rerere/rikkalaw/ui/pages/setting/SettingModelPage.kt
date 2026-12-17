@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,8 +53,11 @@ import me.rerere.hugeicons.stroke.AiBrain01
 import me.rerere.hugeicons.stroke.AiEditing
 import me.rerere.hugeicons.stroke.ArrowRight01
 import me.rerere.rikkalaw.R
+import me.rerere.rikkalaw.Screen
 import me.rerere.rikkalaw.data.datastore.AutoCompactionThresholdMode
 import me.rerere.rikkalaw.data.datastore.Settings
+import me.rerere.rikkalaw.data.vector.EmbeddingModelFiles
+import me.rerere.rikkalaw.data.vector.EmbeddingReadiness
 import me.rerere.rikkalaw.ui.pages.setting.termux.SettingTermuxViewModel
 import me.rerere.rikkalaw.ui.pages.setting.termux.TimeoutInput
 import me.rerere.rikkalaw.ui.components.ai.ModelListSheet
@@ -61,6 +65,7 @@ import me.rerere.rikkalaw.ui.components.ai.ReasoningButton
 import me.rerere.rikkalaw.ui.components.ai.rememberModelListState
 import me.rerere.rikkalaw.ui.components.nav.BackButton
 import me.rerere.rikkalaw.ui.components.ui.CardGroup
+import me.rerere.rikkalaw.ui.context.LocalNavController
 import me.rerere.rikkalaw.ui.theme.CustomColors
 import me.rerere.rikkalaw.utils.plus
 import org.koin.androidx.compose.koinViewModel
@@ -176,6 +181,9 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
                 providers = settings.providers,
                 onSelect = { vm.updateSettings(settings.copy(compressModelId = it.id)) },
             )
+        }
+        item {
+            EmbeddingSettingItem(settings = settings)
         }
         item {
             AutoCompactionSettingItem(settings = settings, vm = vm)
@@ -464,6 +472,48 @@ private fun AutoCompactionSettingItem(
                         },
                 )
             },
+        )
+    }
+}
+
+@Composable
+private fun EmbeddingSettingItem(settings: Settings) {
+    val context = LocalContext.current
+    val navController = LocalNavController.current
+    val installed = EmbeddingModelFiles.installedFiles(context)
+    val ready = EmbeddingReadiness.isReady(settings, installed)
+    val label = if (ready) {
+        EmbeddingReadiness.label(settings).ifBlank {
+            EmbeddingReadiness.localModelFile(settings, installed)
+                ?: stringResource(R.string.setting_page_embedding_model_ready_auto)
+        }
+    } else null
+
+    Column {
+        CardGroup(title = { Text(stringResource(R.string.setting_model_page_embedding_model)) }) {
+            item(
+                onClick = { navController.navigate(Screen.SettingEmbedding) },
+                headlineContent = { Text(stringResource(R.string.setting_model_page_embedding_model)) },
+                supportingContent = {
+                    Text(
+                        label?.let { "Current: $it" }
+                            ?: stringResource(R.string.setting_model_page_embedding_model_missing)
+                    )
+                },
+                trailingContent = {
+                    Icon(
+                        HugeIcons.ArrowRight01,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                },
+            )
+        }
+        Text(
+            text = stringResource(R.string.setting_model_page_embedding_model_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
         )
     }
 }

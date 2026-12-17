@@ -22,6 +22,7 @@ import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.document.PdfParser
+import me.rerere.rikkalaw.data.ai.withImageInput
 import me.rerere.rikkalaw.data.datastore.SettingsStore
 import me.rerere.rikkalaw.data.datastore.findModelById
 import me.rerere.rikkalaw.data.datastore.findProvider
@@ -68,6 +69,7 @@ class LegalOcr(
         val settings = settingsStore.settingsFlow.value
         val model = settings.findModelById(settings.ocrModelId)
             ?: throw IllegalStateException("No OCR model selected (Settings → Models → OCR)")
+        val requestModel = model.withImageInput()
         val providerSetting = model.findProvider(settings.providers)
             ?: throw IllegalStateException("OCR model has no provider")
         val provider = providerManager.getProviderByType(providerSetting)
@@ -96,7 +98,7 @@ class LegalOcr(
                             UIMessage.system(LEGAL_OCR_PROMPT),
                             UIMessage(role = MessageRole.USER, parts = listOf(UIMessagePart.Image("file://" + img.absolutePath))),
                         ),
-                        params = TextGenerationParams(model = model, customHeaders = model.customHeaders, customBody = model.customBodies),
+                        params = TextGenerationParams(model = requestModel, customHeaders = model.customHeaders, customBody = model.customBodies),
                     ).message.toText()
                 }.orEmpty().trim()
                 if (renderer != null) img.delete()

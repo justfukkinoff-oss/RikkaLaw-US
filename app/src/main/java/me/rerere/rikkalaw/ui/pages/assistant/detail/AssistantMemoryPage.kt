@@ -1,6 +1,5 @@
 package me.rerere.rikkalaw.ui.pages.assistant.detail
 
-import me.rerere.ai.provider.Modality
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowRight01
 import me.rerere.hugeicons.stroke.PencilEdit01
@@ -48,6 +47,7 @@ import androidx.compose.ui.util.fastForEach
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.rikkalaw.R
 import me.rerere.rikkalaw.Screen
+import me.rerere.rikkalaw.data.ai.acceptsImageInput
 import me.rerere.rikkalaw.data.datastore.findModelById
 import me.rerere.rikkalaw.data.model.Assistant
 import me.rerere.rikkalaw.data.model.AssistantMemory
@@ -475,8 +475,7 @@ private fun AssistantMemoryContent(
                         onClick = { showLibraryDirPicker = true },
                     )
                     val visionModel = settings.findModelById(settings.ocrModelId)
-                    val visionCanSee =
-                        visionModel?.inputModalities?.contains(Modality.IMAGE) == true
+                    val visionCanSee = visionModel?.acceptsImageInput() == true
                     item(
                         headlineContent = {
                             Text(stringResource(R.string.assistant_page_library_image_summary))

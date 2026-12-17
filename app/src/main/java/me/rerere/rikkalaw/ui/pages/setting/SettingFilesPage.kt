@@ -1,7 +1,8 @@
 package me.rerere.rikkalaw.ui.pages.setting
 
 import me.rerere.rikkalaw.Screen
-import me.rerere.rikkalaw.legal.rag.resolveSlot
+import me.rerere.rikkalaw.data.vector.EmbeddingModelFiles
+import me.rerere.rikkalaw.data.vector.EmbeddingReadiness
 import me.rerere.rikkalaw.legal.rag.LIBRARY_PROJECT_ID
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -64,6 +65,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -116,7 +118,8 @@ fun SettingFilesPage(
     val navController = me.rerere.rikkalaw.ui.context.LocalNavController.current
     var indexRefresh by remember { mutableStateOf(0) }
     val library = rememberLibraryIndex(legalIndex, ingestor, indexRefresh)
-    val embeddingConfigured = settings.resolveSlot(settings.embeddingModelId) != null
+    val context = LocalContext.current
+    val embeddingConfigured = EmbeddingReadiness.isReady(settings, EmbeddingModelFiles.installedFiles(context))
 
     // Index files that are in the upload folder but not (yet) in the Library project — files
     // uploaded before the switch was on, uploaded via chat, or whose indexing failed.
@@ -310,7 +313,7 @@ fun SettingFilesPage(
                         toaster.show("Embedding started")
                     },
                     onIndexMissing = { indexFiles(unindexed) },
-                    onOpenModels = { navController.navigate(Screen.SettingModels) },
+                    onOpenModels = { navController.navigate(Screen.SettingEmbedding) },
                     onOpenProjects = { navController.navigate(Screen.Projects) },
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )

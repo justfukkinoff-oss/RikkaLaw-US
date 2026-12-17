@@ -1,6 +1,5 @@
 package me.rerere.rikkalaw.data.ai
 
-import me.rerere.ai.provider.Modality
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkalaw.data.ai.transformers.OcrTransformer
 import me.rerere.rikkalaw.data.datastore.SettingsStore
@@ -43,7 +42,7 @@ class LibraryImageVision(
     suspend fun describe(path: String, sizeBytes: Long, file: File): String? {
         val settings = settingsStore.settingsFlow.value
         val model = settings.findModelById(settings.ocrModelId)
-        val canSeeImages = model?.inputModalities?.contains(Modality.IMAGE) == true
+        val canSeeImages = model?.acceptsImageInput() == true
         if (model == null) return null
         if (!ImageSummaryRules.enabled(settings.libraryImageSummary, canSeeImages)) return null
 

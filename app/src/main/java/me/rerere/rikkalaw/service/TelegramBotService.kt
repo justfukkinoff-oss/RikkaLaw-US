@@ -29,10 +29,10 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import me.rerere.ai.core.MessageRole
-import me.rerere.ai.provider.Modality
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkalaw.R
+import me.rerere.rikkalaw.data.ai.acceptsImageInput
 import me.rerere.rikkalaw.data.ai.tools.HeadlessConversations
 import me.rerere.rikkalaw.data.datastore.SettingsStore
 import me.rerere.rikkalaw.data.datastore.getCurrentAssistant
@@ -1167,7 +1167,7 @@ class TelegramBotService : Service() {
                 append("retry the same tool with different args or pivot to manual termux commands.\n")
             }
             if (hasPhotoAttachment) {
-                val modelCanSeeImages = model?.inputModalities?.contains(Modality.IMAGE) == true
+                val modelCanSeeImages = model?.acceptsImageInput() == true
                 if (modelCanSeeImages) {
                     append("IMAGE ATTACHMENT. This message includes one or more photos. You can ")
                     append("view them directly. Their saved file path(s) are also listed in the ")

@@ -301,7 +301,16 @@ fun modelAddTool(
             )
         }
 
-        val created = Model(modelId = modelId, displayName = displayName, type = type, abilities = abilities)
+        val registry = me.rerere.ai.registry.ModelRegistry
+        val created = Model(
+            modelId = modelId,
+            displayName = displayName,
+            type = type,
+            inputModalities = registry.MODEL_INPUT_MODALITIES.getData(modelId),
+            outputModalities = registry.MODEL_OUTPUT_MODALITIES.getData(modelId),
+            abilities = abilities,
+            contextLength = registry.MODEL_CONTEXT_LENGTH.getData(modelId),
+        )
         val auditId = agentRunRepository.open(
             kind = AgentRunKind.ModelWrite,
             domainId = "${provider.id}:${created.id}",
